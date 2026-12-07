@@ -10,6 +10,7 @@
 
 const APK_PATTERN = /^\/releases\/(siren-[0-9]+\.apk)$/;
 const SITE_IMAGE_PATTERN = /^\/assets\/(shot-(?:portrait|landscape)-[a-z0-9-]+\.jpg)$/;
+const SITE_REV = "r2";
 const SITE_FILES = {
   "/": { file: "index.html", type: "text/html; charset=utf-8", ttl: 120 },
   "/index.html": { file: "index.html", type: "text/html; charset=utf-8", ttl: 120 },
@@ -243,7 +244,9 @@ async function handleSiteFile(request, env, ctx, repo, cachePath, relFile, conte
     if (local.status === 200) return local;
   }
   const cache = caches.default;
-  const cacheKey = new Request(new URL(cachePath, request.url).toString(), { method: "GET" });
+  const cacheUrl = new URL(cachePath, request.url);
+  if (!isImmutable) cacheUrl.searchParams.set("_rev", SITE_REV);
+  const cacheKey = new Request(cacheUrl.toString(), { method: "GET" });
   const isHead = request.method === "HEAD";
   const cached = await cache.match(cacheKey);
   if (cached) {
