@@ -1,0 +1,18 @@
+[Unit]
+Description=Siren error count receiver
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /opt/siren/telemetry.py --database /var/lib/siren-telemetry/aggregate.sqlite3
+DynamicUser=yes
+StateDirectory=siren-telemetry
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+

@@ -1,0 +1,24 @@
+{
+  "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
+  "name": "siren-ota-proxy",
+  "main": "worker.js",
+  "compatibility_date": "2026-04-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.1
+    }
+  },
+  "vars": {
+    "GITHUB_REPO": "Liruinian/SirenPlayer"
+  }
+  // Once your custom domain zone is in this Cloudflare account, bind it via:
+  // "routes": [{ "pattern": "siren.orionarm.asia", "custom_domain": true }]
+}

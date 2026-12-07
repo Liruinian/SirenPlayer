@@ -1,0 +1,27 @@
+# Gradle & Android build outputs
+.gradle/
+**/build/
+*.apk
+*.aab
+*.ap_
+
+# Local machine & signing secrets (NEVER commit!)
+local.properties
+keystore.properties
+*.jks
+*.keystore
+*.p12
+*.pk8
+*.pem
+
+# Release staging & Cloudflare local state
+deploy/out/
+deploy/cloudflare/.wrangler/
+deploy/cloudflare/node_modules/
+
+# IDE & OS files
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db

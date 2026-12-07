@@ -1,0 +1,12 @@
+limit_req_zone $binary_remote_addr zone=siren_telemetry:1m rate=60r/m;
+
+server {
+    listen 80;
+    server_name siren.orionarm.asia;
+
+    # HTTPS terminates at the existing edge proxy. For direct TLS, use this
+    # same server_name and locations in the origin's verified TLS vhost.
+    root /var/www/siren;
+    include /etc/nginx/siren.locations.conf;
+}
+

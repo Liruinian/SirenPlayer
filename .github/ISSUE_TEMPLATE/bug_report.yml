@@ -1,0 +1,34 @@
+name: Bug Report / 问题反馈
+description: Report a crash, playback issue, or UI bug / 反馈崩溃、播放异常或界面问题
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: App Version / 应用版本
+      placeholder: "e.g. 2.0.0 (Build 10)"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device & Android Version / 设备型号与系统版本
+      placeholder: "e.g. Xiaomi 14 / Android 15 (Portrait & Landscape)"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened? / 问题描述与复现步骤
+      placeholder: |
+        1. Open ...
+        2. Tap ...
+        3. Expected vs actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Screenshots or Logs (optional) / 截图或日志（可选）
+      placeholder: Paste screenshots or relevant logcat excerpts here
