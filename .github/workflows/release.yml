@@ -33,6 +33,7 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    environment: Codex
     env:
       UPDATE_ORIGIN: ${{ vars.UPDATE_ORIGIN || 'https://siren.orionarm.asia' }}
 
@@ -162,7 +163,8 @@ jobs:
           echo "apk_sha256=$APK_SHA256" >> "$GITHUB_OUTPUT"
           echo "signer_sha256=$ACTUAL_SIGNER" >> "$GITHUB_OUTPUT"
 
-      - name: Attest APK build provenance
+      - name: Attest APK build provenance (public repositories)
+        if: ${{ !github.event.repository.private }}
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: "${{ steps.pkg.outputs.out_dir }}/${{ steps.pkg.outputs.apk_name }}"
