@@ -16,7 +16,7 @@ const SITE_FILES = {
   "/styles.css": { file: "styles.css", type: "text/css; charset=utf-8", ttl: 300 },
   "/app.js": { file: "app.js", type: "application/javascript; charset=utf-8", ttl: 300 },
 };
-const SITE_CSP = "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'self'";
+const SITE_CSP = "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; base-uri 'none'; frame-ancestors 'self'";
 const MAX_MANIFEST_BYTES = 32768;
 const PACKAGE_NAME = "com.siren.offline";
 

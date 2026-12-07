@@ -191,8 +191,8 @@
   // --------------------------------------------------------------------------
   const canvas = document.getElementById("particleCanvas");
   const ctx = canvas.getContext("2d");
-  const PARTICLE_COUNT = 1550;
-  const AMBIENT_COUNT = 140;
+  const PARTICLE_COUNT = 2350;
+  const AMBIENT_COUNT = 150;
   const shapesCache = new Map();
 
   let width = window.innerWidth;
@@ -235,19 +235,19 @@
 
   function drawBaseCaption(g, size, text) {
     g.fillStyle = "#ffffff";
-    g.font = "800 32px 'Bahnschrift', 'Segoe UI', sans-serif";
+    g.font = "900 36px 'Bahnschrift', 'Segoe UI', sans-serif";
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillText(text, size / 2, size * 0.855);
+    g.fillText(text, size / 2, size * 0.86);
     g.fillStyle = "#22d3ee";
-    g.fillRect(size * 0.14, size * 0.775, size * 0.72, 4);
+    g.fillRect(size * 0.13, size * 0.77, size * 0.74, 6);
   }
 
   const SHAPE_DRAWERS = {
     siren(g, s) {
       // Tactical diamond chevron frame (nod to Arknights triangular framing)
       g.strokeStyle = "#ffffff";
-      g.lineWidth = 7;
+      g.lineWidth = 10;
       g.beginPath();
       g.moveTo(s * 0.5, s * 0.08);
       g.lineTo(s * 0.88, s * 0.68);
@@ -257,15 +257,15 @@
 
       // Concentric acoustic arcs
       g.strokeStyle = "#22d3ee";
-      g.lineWidth = 6;
+      g.lineWidth = 8;
       g.beginPath();
       g.arc(s * 0.5, s * 0.44, s * 0.25, -Math.PI * 0.82, -Math.PI * 0.18);
       g.stroke();
 
       // 7 Siren Equalizer Bars
-      const heights = [0.13, 0.24, 0.34, 0.44, 0.34, 0.24, 0.13];
-      const barW = s * 0.044;
-      const gap = s * 0.032;
+      const heights = [0.14, 0.25, 0.36, 0.46, 0.36, 0.25, 0.14];
+      const barW = s * 0.052;
+      const gap = s * 0.028;
       const totalW = heights.length * barW + (heights.length - 1) * gap;
       const startX = (s - totalW) / 2;
       heights.forEach((h, i) => {
@@ -479,25 +479,25 @@
   function getShapePoints(key) {
     if (!shapesCache.has(key)) {
       const drawer = SHAPE_DRAWERS[key] || SHAPE_DRAWERS.siren;
-      shapesCache.set(key, sampleShape(drawer, 6));
+      shapesCache.set(key, sampleShape(drawer, 5));
     }
     return shapesCache.get(key);
   }
 
-  // Initialize particles
+  // Initialize particles near hero anchor so initial formation snaps sharply
   const particles = Array.from({ length: PARTICLE_COUNT }, (_, i) => ({
-    x: Math.random() * width,
-    y: Math.random() * height,
+    x: width * 0.68 + (Math.random() - 0.5) * 240,
+    y: height * 0.50 + (Math.random() - 0.5) * 240,
     vx: 0,
     vy: 0,
-    tx: width * 0.7,
+    tx: width * 0.68,
     ty: height * 0.5,
-    size: 1.35 + (i % 5) * 0.26,
+    size: 1.9 + (i % 4) * 0.26,
     color: "white",
     phase: Math.random() * Math.PI * 2,
-    speed: 0.045 + Math.random() * 0.04,
+    speed: 0.088 + Math.random() * 0.048,
     ambient: i >= PARTICLE_COUNT - AMBIENT_COUNT,
-    alpha: 0.45 + Math.random() * 0.55,
+    alpha: 0.72 + Math.random() * 0.28,
   }));
 
   function getAnchorAndScale() {
@@ -620,13 +620,13 @@
         }
       }
 
-      p.vx *= 0.80;
-      p.vy *= 0.80;
+      p.vx *= 0.74;
+      p.vy *= 0.74;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
 
       const rgb = COLOR_MAP[p.color] || COLOR_MAP.white;
-      const pulse = 0.65 + 0.35 * Math.sin(t * 2.4 + p.phase);
+      const pulse = 0.80 + 0.20 * Math.sin(t * 2.4 + p.phase);
       const a = Math.min(1, p.alpha * pulse * dim);
       ctx.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a.toFixed(3)})`;
       ctx.fillRect(p.x - p.size * 0.5, p.y - p.size * 0.5, p.size, p.size);
