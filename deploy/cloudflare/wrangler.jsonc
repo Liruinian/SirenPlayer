@@ -4,7 +4,7 @@
   "main": "worker.js",
   "compatibility_date": "2026-04-01",
   "compatibility_flags": ["nodejs_compat"],
-  "workers_dev": true,
+  "workers_dev": false,
   "observability": {
     "enabled": true,
     "logs": {
@@ -18,7 +18,11 @@
   },
   "vars": {
     "GITHUB_REPO": "Liruinian/SirenPlayer"
-  }
-  // Once your custom domain zone is in this Cloudflare account, bind it via:
-  // "routes": [{ "pattern": "siren.orionarm.asia", "custom_domain": true }]
+  },
+  "routes": [
+    {
+      "pattern": "siren.orionarm.asia",
+      "custom_domain": true
+    }
+  ]
 }
