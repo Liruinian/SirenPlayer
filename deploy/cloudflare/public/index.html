@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0A0B0F" />
+  <meta name="description" content="塞壬离线播放器（Siren Offline Player）—— 开源、轻量、无广告的第三方塞壬唱片无损离线 Android 音乐播放器，支持同步歌词、横竖屏自适应与安全校验 OTA 更新。" />
+  <title>塞壬离线播放器 // SIREN OFFLINE PLAYER</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2311131A'/%3E%3Crect x='14' y='26' width='5' height='12' rx='2.5' fill='%23F0BC84'/%3E%3Crect x='23' y='18' width='5' height='28' rx='2.5' fill='%23F0BC84'/%3E%3Crect x='32' y='12' width='5' height='40' rx='2.5' fill='%2322D3EE'/%3E%3Crect x='41' y='20' width='5' height='24' rx='2.5' fill='%23F0BC84'/%3E%3Crect x='50' y='28' width='5' height='8' rx='2.5' fill='%23F0BC84'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Persistent Tactical Grid + Watermark + Interactive Particle Morph Canvas -->
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-vignette" aria-hidden="true"></div>
+  <div class="bg-watermark" id="bgWatermark" aria-hidden="true">INDEX</div>
+  <canvas id="particleCanvas" aria-hidden="true"></canvas>
+
+  <!-- Fixed Top Tactical Header -->
+  <header class="topbar">
+    <a class="brand" href="#index" data-section="0" aria-label="Siren Offline Player">
+      <svg class="brand-mark" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <rect x="3" y="15" width="3.5" height="6" rx="1.75" fill="#F0BC84" />
+        <rect x="9.5" y="10" width="3.5" height="16" rx="1.75" fill="#F0BC84" />
+        <rect x="16" y="5" width="3.5" height="26" rx="1.75" fill="#22D3EE" />
+        <rect x="22.5" y="11" width="3.5" height="14" rx="1.75" fill="#F0BC84" />
+        <rect x="29" y="14" width="3.5" height="8" rx="1.75" fill="#F0BC84" />
+      </svg>
+      <div class="brand-text">
+        <span class="brand-title" data-i18n="brandTitle">塞壬离线</span>
+        <span class="brand-sub">SIREN OFFLINE</span>
+      </div>
+    </a>
+
+    <nav class="topnav" aria-label="Primary">
+      <button class="nav-item active" data-section="0">
+        <span class="nav-en">INDEX</span>
+        <span class="nav-zh" data-i18n="navIndex">首页</span>
+      </button>
+      <button class="nav-item" data-section="1">
+        <span class="nav-en">FEATURES</span>
+        <span class="nav-zh" data-i18n="navFeatures">核心特性</span>
+      </button>
+      <button class="nav-item" data-section="2">
+        <span class="nav-en">INTERFACE</span>
+        <span class="nav-zh" data-i18n="navInterface">实机界面</span>
+      </button>
+      <button class="nav-item" data-section="3">
+        <span class="nav-en">SECURITY</span>
+        <span class="nav-zh" data-i18n="navSecurity">安全与声明</span>
+      </button>
+      <button class="nav-item" data-section="4">
+        <span class="nav-en">DOWNLOAD</span>
+        <span class="nav-zh" data-i18n="navDownload">获取安装</span>
+      </button>
+    </nav>
+
+    <div class="top-actions">
+      <button class="icon-chip" id="pulseToggle" title="Toggle Particle Resonance" aria-label="Toggle Particle Resonance">
+        <span class="eq-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      </button>
+      <button class="lang-btn" id="langToggle" aria-label="Switch Language">EN</button>
+      <a class="icon-chip" href="https://github.com/Liruinian/SirenPlayer" target="_blank" rel="noopener noreferrer" title="GitHub Repository" aria-label="GitHub Repository">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+          <path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.53 2.87 8.37 6.84 9.73.5.09.68-.22.68-.49 0-.24-.01-.88-.01-1.72-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.63.07-.63 1 .07 1.53 1.05 1.53 1.05.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.37-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05A9.38 9.38 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.81-4.57 5.06.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.49A10.26 10.26 0 0 0 22 12.26C22 6.58 17.52 2 12 2z"/>
+        </svg>
+      </a>
+      <button class="nav-cta" data-section="4" data-i18n="navCta">立即下载</button>
+    </div>
+  </header>
+
+  <!-- Arknights-style Right Edge Vertical Section Pager -->
+  <aside class="side-pager" aria-label="Section Progress">
+    <div class="pager-readout">
+      <span class="pager-big" id="pagerBig">01</span>
+      <div class="pager-meta">
+        <span class="pager-frac" id="pagerFrac">01 / 05</span>
+        <span class="pager-tag" id="pagerTag">INDEX</span>
+      </div>
+    </div>
+    <div class="pager-rails">
+      <button class="rail active" data-section="0" aria-label="01 Index"><span></span></button>
+      <button class="rail" data-section="1" aria-label="02 Features"><span></span></button>
+      <button class="rail" data-section="2" aria-label="03 Interface"><span></span></button>
+      <button class="rail" data-section="3" aria-label="04 Security"><span></span></button>
+      <button class="rail" data-section="4" aria-label="05 Download"><span></span></button>
+    </div>
+  </aside>
+
+  <!-- Main Scroll-Snap Container -->
+  <main class="stage" id="stage">
+
+    <!-- SECTION 01: INDEX / HERO -->
+    <section class="panel panel-hero" id="index" data-index="0" data-tag="INDEX">
+      <div class="panel-inner split-hero">
+        <div class="hero-copy">
+          <div class="kicker">
+            <span class="dot-live"></span>
+            <span data-i18n="heroKicker">OPEN SOURCE // ANDROID 8.0+ // GPL-3.0</span>
+          </div>
+          <h1 class="hero-title">
+            <span class="title-main" data-i18n="heroTitle">塞壬离线播放器</span>
+            <span class="title-en">SIREN OFFLINE PLAYER</span>
+          </h1>
+          <p class="hero-desc" data-i18n="heroDesc">
+            为塞壬唱片公开曲库打造的轻量、无广告第三方 Android 客户端。支持无损原声播放、离线曲库管理、精准居中同步歌词与全界面横竖屏自适应。
+          </p>
+
+          <div class="hero-metrics" id="heroMetrics">
+            <div class="metric">
+              <span class="metric-label" data-i18n="metricVersion">最新版本</span>
+              <strong class="metric-val mono" id="heroVersion">v2.0.0</strong>
+            </div>
+            <div class="metric">
+              <span class="metric-label" data-i18n="metricSize">安装包体积</span>
+              <strong class="metric-val mono" id="heroSize">1.63 MB</strong>
+            </div>
+            <div class="metric">
+              <span class="metric-label" data-i18n="metricAudio">音频引擎</span>
+              <strong class="metric-val mono">Media3 PCM/FLAC</strong>
+            </div>
+          </div>
+
+          <div class="hero-actions">
+            <a class="btn btn-primary" id="heroDownloadBtn" href="#download" data-section="4">
+              <span class="btn-icon" aria-hidden="true">↓</span>
+              <span data-i18n="heroBtnDownload">获取正式版 APK</span>
+            </a>
+            <button class="btn btn-ghost" data-section="2" data-i18n="heroBtnPreview">浏览真机界面</button>
+            <a class="btn btn-outline" href="https://github.com/Liruinian/SirenPlayer" target="_blank" rel="noopener noreferrer">
+              <span>GITHUB</span>
+              <span aria-hidden="true">↗</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="particle-hud" aria-hidden="true">
+          <div class="hud-corner tl"></div>
+          <div class="hud-corner br"></div>
+          <div class="hud-caption">
+            <span class="mono" id="heroHudLabel">ACOUSTIC MATRIX // SIREN OFFLINE</span>
+            <span class="mono muted" data-i18n="hudHint">移动鼠标与粒子阵列交互</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 02: FEATURES (ARKNIGHTS WORLD STYLE SPLIT) -->
+    <section class="panel panel-features" id="features" data-index="1" data-tag="FEATURES">
+      <div class="panel-inner split-world">
+        <div class="world-list-wrap">
+          <ul class="world-list" id="featureList" role="tablist" aria-label="Core Features">
+            <li class="world-item active" data-shape="lossless" tabindex="0" role="tab" aria-selected="true">
+              <div class="world-row">
+                <span class="world-zh" data-i18n="feat1Zh">无损直出</span>
+                <span class="world-en">LOSSLESS AUDIO</span>
+              </div>
+              <div class="world-bar"></div>
+              <p class="world-detail" data-i18n="feat1Desc">基于 AndroidX Media3（ExoPlayer）原生解码，直接播放官方 WAV / FLAC / MP3 原声，实时展示采样率、位深与码率信息。</p>
+            </li>
+            <li class="world-item" data-shape="offline" tabindex="0" role="tab" aria-selected="false">
+              <div class="world-row">
+                <span class="world-zh" data-i18n="feat2Zh">离线曲库</span>
+                <span class="world-en">OFFLINE LIBRARY</span>
+              </div>
+              <div class="world-bar"></div>
+              <p class="world-detail" data-i18n="feat2Desc">WorkManager 后台下载队列，支持整张专辑或多选批量缓存，自动校验完整性并同步缓存封面与歌词，断网畅听无压力。</p>
+            </li>
+            <li class="world-item" data-shape="lyrics" tabindex="0" role="tab" aria-selected="false">
+              <div class="world-row">
+                <span class="world-zh" data-i18n="feat3Zh">同步歌词</span>
+                <span class="world-en">SYNCED LYRICS</span>
+              </div>
+              <div class="world-bar"></div>
+              <p class="world-detail" data-i18n="feat3Desc">内置双语 LRC 时间轴解析，在专辑封面区域原位丝滑切换居中同步歌词，支持点击任意词句跳播与进度条实时预览。</p>
+            </li>
+            <li class="world-item" data-shape="adaptive" tabindex="0" role="tab" aria-selected="false">
+              <div class="world-row">
+                <span class="world-zh" data-i18n="feat4Zh">横竖双态</span>
+                <span class="world-en">ADAPTIVE UI</span>
+              </div>
+              <div class="world-bar"></div>
+              <p class="world-detail" data-i18n="feat4Desc">竖屏 2 列精致封面卡片，横屏自动切换单行整合顶栏、5 列专辑网格、双栏详情与左右分栏播放器，并自动避让挖孔刘海。</p>
+            </li>
+            <li class="world-item" data-shape="ota" tabindex="0" role="tab" aria-selected="false">
+              <div class="world-row">
+                <span class="world-zh" data-i18n="feat5Zh">安全更新</span>
+                <span class="world-en">VERIFIED OTA</span>
+              </div>
+              <div class="world-bar"></div>
+              <p class="world-detail" data-i18n="feat5Desc">全链路零重定向 HTTPS 分发，客户端强制核验精确字节数、SHA-256 哈希与 APK 签名证书一致性后才允许唤起安装。</p>
+            </li>
+            <li class="world-item" data-shape="opensource" tabindex="0" role="tab" aria-selected="false">
+              <div class="world-row">
+                <span class="world-zh" data-i18n="feat6Zh">开源纯粹</span>
+                <span class="world-en">OPEN SOURCE</span>
+              </div>
+              <div class="world-bar"></div>
+              <p class="world-detail" data-i18n="feat6Desc">GPL-3.0 协议完全开源，R8 压缩后仅 1.6 MB，零广告、零追踪、关闭云备份，所有播放记录与偏好仅存设备本地。</p>
+            </li>
+          </ul>
+        </div>
+
+        <div class="world-canvas-label" aria-hidden="true">
+          <span class="mono cyan" id="morphCode">NODE // 01</span>
+          <span class="mono" id="morphTitle">LOSSLESS AUDIO</span>
+          <span class="mono muted" data-i18n="morphHint">悬停或点击左侧条目切换粒子形态</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 03: INTERFACE / REAL SCREENSHOTS -->
+    <section class="panel panel-interface" id="interface" data-index="2" data-tag="INTERFACE">
+      <div class="panel-inner interface-layout">
+        <div class="section-head">
+          <div>
+            <span class="section-eyebrow mono">03 // REAL DEVICE CAPTURE</span>
+            <h2 class="section-title" data-i18n="uiTitle">真机实拍 · 横竖双态美学</h2>
+          </div>
+          <div class="filter-pills" id="galleryFilters" role="tablist">
+            <button class="pill active" data-filter="all" data-i18n="filterAll">全部 (7)</button>
+            <button class="pill" data-filter="portrait" data-i18n="filterPortrait">竖屏 (4)</button>
+            <button class="pill" data-filter="landscape" data-i18n="filterLandscape">横屏 (3)</button>
+          </div>
+        </div>
+
+        <div class="showcase-stage">
+          <button class="stage-arrow prev" id="prevShot" aria-label="Previous screenshot">‹</button>
+
+          <div class="showcase-center">
+            <div class="device-frame portrait" id="deviceFrame">
+              <div class="device-notch" aria-hidden="true"></div>
+              <img id="stageImage" src="/assets/shot-portrait-player.jpg" alt="Siren Offline Player screenshot" loading="eager" />
+              <button class="zoom-badge" id="zoomTrigger" data-i18n="zoomHint">点击放大查看</button>
+            </div>
+            <div class="shot-info">
+              <div class="shot-meta-top">
+                <span class="shot-mode mono" id="shotMode">PORTRAIT // 竖屏</span>
+                <span class="shot-count mono" id="shotCounter">01 / 07</span>
+              </div>
+              <h3 class="shot-name" id="shotName">无损全屏播放器</h3>
+              <p class="shot-desc" id="shotDesc">自动提取专辑主色调生成沉浸渐变背景，支持音质参数弹窗、手势切歌与封面原位歌词切换。</p>
+            </div>
+          </div>
+
+          <button class="stage-arrow next" id="nextShot" aria-label="Next screenshot">›</button>
+        </div>
+
+        <div class="thumb-strip" id="thumbStrip" aria-label="Screenshot thumbnails"></div>
+      </div>
+    </section>
+
+    <!-- SECTION 04: SECURITY & ARCHITECTURE -->
+    <section class="panel panel-security" id="security" data-index="3" data-tag="SECURITY">
+      <div class="panel-inner security-layout">
+        <div class="section-head">
+          <div>
+            <span class="section-eyebrow mono">04 // ARCHITECTURE &amp; COMPLIANCE</span>
+            <h2 class="section-title" data-i18n="secTitle">可验证的安全性与开源合规</h2>
+          </div>
+        </div>
+
+        <div class="sec-grid">
+          <article class="tac-card">
+            <div class="tac-head">
+              <span class="tac-num mono">01</span>
+              <h3 data-i18n="sec1Title">三重 OTA 强校验机制</h3>
+            </div>
+            <p class="tac-body" data-i18n="sec1Body">
+              客户端禁用明文流量与自动跳转，下载更新前依次验证 manifest schema、精确 Content-Length、文件 SHA-256 摘要，并读取 APK 证书与当前已安装应用签名进行逐字节比对。
+            </p>
+            <div class="fingerprint-box">
+              <div class="fp-row">
+                <span class="mono muted">OFFICIAL SIGNER SHA-256</span>
+                <button class="copy-mini" data-copy="a5a54454626e62d77c1f5579bb17237de72dc46b3ab88fa1631f6131cfec2b32" data-i18n="copyBtn">复制</button>
+              </div>
+              <code class="mono fp-code">A5:A5:44:54:62:6E:62:D7:7C:1F:55:79:BB:17:23:7D:E7:2D:C4:6B:3A:B8:8F:A1:63:1F:61:31:CF:EC:2B:32</code>
+            </div>
+          </article>
+
+          <article class="tac-card">
+            <div class="tac-head">
+              <span class="tac-num mono">02</span>
+              <h3 data-i18n="sec2Title">无服务器全球边缘分发</h3>
+            </div>
+            <p class="tac-body" data-i18n="sec2Body">
+              由 GitHub Actions 自动完成正式密钥签名、R8 瘦身、证书指纹门禁及 Build Provenance 构建溯源并归档至 GitHub Releases；Cloudflare 全球边缘节点缓存代理并提供 WAF 限速防护，零暴露任何个人服务器。
+            </p>
+            <div class="pipeline-tags mono">
+              <span>GitHub Actions</span>
+              <span>→</span>
+              <span>GitHub Releases</span>
+              <span>→</span>
+              <span>Cloudflare Edge</span>
+            </div>
+          </article>
+
+          <article class="tac-card tac-wide">
+            <div class="tac-head">
+              <span class="tac-num mono">03</span>
+              <h3 data-i18n="sec3Title">本地隐私与版权免责声明</h3>
+            </div>
+            <p class="tac-body" data-i18n="sec3Body">
+              本软件为独立开源第三方客户端（GPL-3.0），与鹰角网络（Hypergryph）、塞壬唱片（Monster Siren Records）及相关版权方无任何关联或授权关系。本站点及仓库不托管、不分发任何音频、歌词与专辑封面，全部媒体资源均由用户设备直接向官方公开接口获取。请遵守所在地法律法规，仅限个人学习、研究与欣赏。播放记录、收藏、离线文件与偏好设置均仅存设备本地（allowBackup=false），零追踪、零上报。
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 05: LIVE DOWNLOAD HUB -->
+    <section class="panel panel-download" id="download" data-index="4" data-tag="DOWNLOAD">
+      <div class="panel-inner download-layout">
+        <div class="dl-card">
+          <div class="dl-top">
+            <div>
+              <span class="section-eyebrow mono">05 // LIVE RELEASE FEED · /update.json</span>
+              <h2 class="dl-title">
+                <span data-i18n="dlHeading">获取塞壬离线播放器</span>
+                <span class="ver-badge mono" id="dlVersionBadge">v2.0.0</span>
+              </h2>
+            </div>
+            <span class="live-pill mono" id="dlStatus">LIVE SYNCED</span>
+          </div>
+
+          <div class="dl-specs mono">
+            <div class="spec-item">
+              <span class="spec-k" data-i18n="specCode">构建号</span>
+              <span class="spec-v" id="dlCode">Build 10</span>
+            </div>
+            <div class="spec-item">
+              <span class="spec-k" data-i18n="specSize">文件大小</span>
+              <span class="spec-v" id="dlSize">1.63 MB</span>
+            </div>
+            <div class="spec-item">
+              <span class="spec-k" data-i18n="specSdk">系统要求</span>
+              <span class="spec-v" id="dlSdk">Android 8.0+ (API 26)</span>
+            </div>
+            <div class="spec-item">
+              <span class="spec-k" data-i18n="specLicense">开源协议</span>
+              <span class="spec-v">GNU GPL-3.0</span>
+            </div>
+          </div>
+
+          <div class="dl-notes-box">
+            <span class="mono muted" data-i18n="dlNotesLabel">RELEASE NOTES // 更新说明</span>
+            <p class="dl-notes" id="dlNotes">正在从 /update.json 同步最新发行说明…</p>
+          </div>
+
+          <div class="dl-sha-box">
+            <div class="fp-row">
+              <span class="mono muted">APK SHA-256 CHECKSUM</span>
+              <button class="copy-mini" id="copyApkSha" data-copy="" data-i18n="copyBtn">复制</button>
+            </div>
+            <code class="mono fp-code" id="dlSha">a628afe7d590989549d5a27d8224da9fe31c06f1bff7b845ab3fddec86d47408</code>
+          </div>
+
+          <div class="dl-actions">
+            <a class="btn btn-primary btn-lg" id="directApkBtn" href="/releases/siren-10.apk" download>
+              <span class="btn-icon" aria-hidden="true">↓</span>
+              <span id="directApkLabel" data-i18n="dlPrimaryBtn">直接下载 APK（Cloudflare 边缘加速）</span>
+            </a>
+            <a class="btn btn-outline btn-lg" href="https://github.com/Liruinian/SirenPlayer/releases/latest" target="_blank" rel="noopener noreferrer">
+              <span data-i18n="dlGithubBtn">GitHub Releases 镜像</span>
+              <span aria-hidden="true">↗</span>
+            </a>
+          </div>
+
+          <p class="dl-notice" data-i18n="dlMigrationTip">
+            提示：自 v2.0.0 起全面启用独立正式发布签名。若手机装有早期 v1.5.x 调试签名测试版，请先卸载一次再安装正式版；此后所有新版本均可在应用内无缝 OTA 升级。
+          </p>
+        </div>
+
+        <footer class="site-footer">
+          <div class="footer-links mono">
+            <a href="https://github.com/Liruinian/SirenPlayer" target="_blank" rel="noopener noreferrer">GitHub</a>
+            <a href="https://github.com/Liruinian/SirenPlayer/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">GPL-3.0 License</a>
+            <a href="https://github.com/Liruinian/SirenPlayer/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">Privacy</a>
+            <a href="https://github.com/Liruinian/SirenPlayer/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">Security</a>
+            <a href="https://monster-siren.hypergryph.com" target="_blank" rel="noopener noreferrer">Monster Siren Records ↗</a>
+          </div>
+          <p class="footer-copy" data-i18n="footerCopy">
+            Siren Offline Player · Unofficial Open-Source Client · All music &amp; artwork rights belong to Hypergryph / Monster Siren Records.
+          </p>
+        </footer>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Bottom Scroll Cue -->
+  <button class="scroll-cue" id="scrollCue" aria-label="Scroll to next section">
+    <span class="mono">SCROLL</span>
+    <svg viewBox="0 0 24 14" width="22" height="12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+      <polyline points="2,2 12,11 22,2" />
+    </svg>
+  </button>
+
+  <!-- Fullscreen Lightbox Modal -->
+  <div class="lightbox" id="lightbox" aria-hidden="true" role="dialog" aria-label="Screenshot Preview">
+    <button class="lightbox-close" id="lightboxClose" aria-label="Close">×</button>
+    <img id="lightboxImg" src="" alt="Full resolution screenshot" />
+    <p class="lightbox-caption" id="lightboxCaption"></p>
+  </div>
+
+  <!-- Toast Feedback -->
+  <div class="toast mono" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

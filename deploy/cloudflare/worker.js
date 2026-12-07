@@ -9,6 +9,14 @@
  */
 
 const APK_PATTERN = /^\/releases\/(siren-[0-9]+\.apk)$/;
+const SITE_IMAGE_PATTERN = /^\/assets\/(shot-(?:portrait|landscape)-[a-z0-9-]+\.jpg)$/;
+const SITE_FILES = {
+  "/": { file: "index.html", type: "text/html; charset=utf-8", ttl: 120 },
+  "/index.html": { file: "index.html", type: "text/html; charset=utf-8", ttl: 120 },
+  "/styles.css": { file: "styles.css", type: "text/css; charset=utf-8", ttl: 300 },
+  "/app.js": { file: "app.js", type: "application/javascript; charset=utf-8", ttl: 300 },
+};
+const SITE_CSP = "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'self'";
 const MAX_MANIFEST_BYTES = 32768;
 const PACKAGE_NAME = "com.siren.offline";
 
@@ -229,6 +237,41 @@ async function handleApk(request, env, ctx, repo, filename) {
   return response;
 }
 
+async function handleSiteFile(request, env, ctx, repo, cachePath, relFile, contentType, ttl, isImmutable) {
+  if (env.ASSETS) {
+    const local = await env.ASSETS.fetch(request);
+    if (local.status === 200) return local;
+  }
+  const cache = caches.default;
+  const cacheKey = new Request(new URL(cachePath, request.url).toString(), { method: "GET" });
+  const isHead = request.method === "HEAD";
+  const cached = await cache.match(cacheKey);
+  if (cached) {
+    return isHead ? new Response(null, { status: cached.status, headers: cached.headers }) : cached;
+  }
+  const rawUrl = `https://raw.githubusercontent.com/${repo}/main/deploy/cloudflare/public/${relFile}`;
+  const upstream = await fetch(rawUrl, {
+    method: isHead ? "HEAD" : "GET",
+    redirect: "follow",
+    headers: upstreamHeaders(env, contentType.split(";")[0]),
+  });
+  if (upstream.status !== 200) return notFound();
+  const headers = makeHeaders({
+    "Content-Type": contentType,
+    "Content-Security-Policy": SITE_CSP,
+    "X-Frame-Options": "SAMEORIGIN",
+    "Cache-Control": isImmutable
+      ? "public, max-age=31536000, immutable"
+      : `public, max-age=${ttl}, s-maxage=${ttl}, must-revalidate`,
+  });
+  const len = upstream.headers.get("Content-Length");
+  if (len) headers.set("Content-Length", len);
+  if (isHead) return new Response(null, { status: 200, headers });
+  const response = new Response(upstream.body, { status: 200, headers });
+  ctx.waitUntil(cache.put(cacheKey, response.clone()));
+  return response;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -259,7 +302,40 @@ export default {
       return handleApk(request, env, ctx, repo, apkMatch[1]);
     }
 
-    // /telemetry/v1 and any unknown paths intentionally return 404.
+    if (url.pathname === "/telemetry/v1") {
+      return notFound();
+    }
+
+    const siteEntry = SITE_FILES[url.pathname];
+    if (siteEntry) {
+      return handleSiteFile(
+        request,
+        env,
+        ctx,
+        repo,
+        url.pathname === "/" ? "/index.html" : url.pathname,
+        siteEntry.file,
+        siteEntry.type,
+        siteEntry.ttl,
+        false
+      );
+    }
+
+    const imgMatch = SITE_IMAGE_PATTERN.exec(url.pathname);
+    if (imgMatch) {
+      return handleSiteFile(
+        request,
+        env,
+        ctx,
+        repo,
+        `/assets/${imgMatch[1]}`,
+        `assets/${imgMatch[1]}`,
+        "image/jpeg",
+        31536000,
+        true
+      );
+    }
+
     return notFound();
   },
 };

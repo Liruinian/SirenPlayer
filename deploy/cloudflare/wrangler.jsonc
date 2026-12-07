@@ -5,6 +5,13 @@
   "compatibility_date": "2026-04-01",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": false,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none",
+    "run_worker_first": ["/update.json", "/releases/*", "/telemetry/*", "/assets/*"]
+  },
   "observability": {
     "enabled": true,
     "logs": {
