@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0A0B0F" />
-  <meta name="description" content="塞壬离线播放器（Siren Offline Player）—— 开源、轻量、无广告的第三方塞壬唱片无损离线 Android 音乐播放器，支持同步歌词、横竖屏自适应与安全校验 OTA 更新。" />
+  <meta name="description" content="轻量、无广告的第三方 Android 播放器，不内置音频。首次使用需联网同步塞壬唱片公开曲库。提前下载歌曲，断网后也能听。" />
   <title>塞壬离线播放器 // SIREN OFFLINE PLAYER</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2311131A'/%3E%3Crect x='14' y='26' width='5' height='12' rx='2.5' fill='%23F0BC84'/%3E%3Crect x='23' y='18' width='5' height='28' rx='2.5' fill='%23F0BC84'/%3E%3Crect x='32' y='12' width='5' height='40' rx='2.5' fill='%2322D3EE'/%3E%3Crect x='41' y='20' width='5' height='24' rx='2.5' fill='%23F0BC84'/%3E%3Crect x='50' y='28' width='5' height='8' rx='2.5' fill='%23F0BC84'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/styles.css?v=r3" />
 </head>
 <body>
   <!-- Persistent Tactical Grid + Watermark + Interactive Particle Morph Canvas -->
@@ -96,24 +96,24 @@
         <div class="hero-copy">
           <div class="kicker">
             <span class="dot-live"></span>
-            <span data-i18n="heroKicker">OPEN SOURCE // ANDROID 8.0+ // GPL-3.0</span>
+            <span data-i18n="heroKicker">OPEN SOURCE // ANDROID // GPL-3.0</span>
           </div>
           <h1 class="hero-title">
             <span class="title-main" data-i18n="heroTitle">塞壬离线播放器</span>
             <span class="title-en">SIREN OFFLINE PLAYER</span>
           </h1>
           <p class="hero-desc" data-i18n="heroDesc">
-            为塞壬唱片公开曲库打造的轻量、无广告第三方 Android 客户端。支持无损原声播放、离线曲库管理、精准居中同步歌词与全界面横竖屏自适应。
+            轻量、无广告的第三方 Android 播放器，不内置音频。首次使用需联网同步塞壬唱片公开曲库。提前下载歌曲，断网后也能听。
           </p>
 
           <div class="hero-metrics" id="heroMetrics">
             <div class="metric">
               <span class="metric-label" data-i18n="metricVersion">最新版本</span>
-              <strong class="metric-val mono" id="heroVersion">v2.0.0</strong>
+              <strong class="metric-val mono" id="heroVersion">—</strong>
             </div>
             <div class="metric">
               <span class="metric-label" data-i18n="metricSize">安装包体积</span>
-              <strong class="metric-val mono" id="heroSize">1.63 MB</strong>
+              <strong class="metric-val mono" id="heroSize">—</strong>
             </div>
             <div class="metric">
               <span class="metric-label" data-i18n="metricAudio">音频引擎</span>
@@ -152,11 +152,11 @@
           <ul class="world-list" id="featureList" role="tablist" aria-label="Core Features">
             <li class="world-item active" data-shape="lossless" tabindex="0" role="tab" aria-selected="true">
               <div class="world-row">
-                <span class="world-zh" data-i18n="feat1Zh">无损直出</span>
-                <span class="world-en">LOSSLESS AUDIO</span>
+                <span class="world-zh" data-i18n="feat1Zh">音频播放</span>
+                <span class="world-en">AUDIO PLAYBACK</span>
               </div>
               <div class="world-bar"></div>
-              <p class="world-detail" data-i18n="feat1Desc">基于 AndroidX Media3（ExoPlayer）原生解码，直接播放官方 WAV / FLAC / MP3 原声，实时展示采样率、位深与码率信息。</p>
+              <p class="world-detail" data-i18n="feat1Desc">支持播放 WAV、FLAC 和 MP3，可查看音源提供的采样率等参数。实际音质取决于音源和设备。</p>
             </li>
             <li class="world-item" data-shape="offline" tabindex="0" role="tab" aria-selected="false">
               <div class="world-row">
@@ -164,7 +164,7 @@
                 <span class="world-en">OFFLINE LIBRARY</span>
               </div>
               <div class="world-bar"></div>
-              <p class="world-detail" data-i18n="feat2Desc">WorkManager 后台下载队列，支持整张专辑或多选批量缓存，自动校验完整性并同步缓存封面与歌词，断网畅听无压力。</p>
+              <p class="world-detail" data-i18n="feat2Desc">可在后台下载单曲、整张专辑或多首歌曲。应用检查文件头，并在已知大小时核对字节数。封面与歌词能否保存取决于资源和网络。</p>
             </li>
             <li class="world-item" data-shape="lyrics" tabindex="0" role="tab" aria-selected="false">
               <div class="world-row">
@@ -172,7 +172,7 @@
                 <span class="world-en">SYNCED LYRICS</span>
               </div>
               <div class="world-bar"></div>
-              <p class="world-detail" data-i18n="feat3Desc">内置双语 LRC 时间轴解析，在专辑封面区域原位丝滑切换居中同步歌词，支持点击任意词句跳播与进度条实时预览。</p>
+              <p class="world-detail" data-i18n="feat3Desc">点按封面切换同步歌词。同一时间的双语歌词会合并显示，点按带时间戳的歌词可以跳转，拖动进度条可以预览。</p>
             </li>
             <li class="world-item" data-shape="adaptive" tabindex="0" role="tab" aria-selected="false">
               <div class="world-row">
@@ -180,7 +180,7 @@
                 <span class="world-en">ADAPTIVE UI</span>
               </div>
               <div class="world-bar"></div>
-              <p class="world-detail" data-i18n="feat4Desc">竖屏 2 列精致封面卡片，横屏自动切换单行整合顶栏、5 列专辑网格、双栏详情与左右分栏播放器，并自动避让挖孔刘海。</p>
+              <p class="world-detail" data-i18n="feat4Desc">竖屏每行显示两张专辑。宽屏会根据可用宽度调整列数，并将专辑详情和播放器分栏展示。</p>
             </li>
             <li class="world-item" data-shape="ota" tabindex="0" role="tab" aria-selected="false">
               <div class="world-row">
@@ -188,22 +188,22 @@
                 <span class="world-en">VERIFIED OTA</span>
               </div>
               <div class="world-bar"></div>
-              <p class="world-detail" data-i18n="feat5Desc">全链路零重定向 HTTPS 分发，客户端强制核验精确字节数、SHA-256 哈希与 APK 签名证书一致性后才允许唤起安装。</p>
+              <p class="world-detail" data-i18n="feat5Desc">应用通过 HTTPS 获取更新，不跟随重定向。核对安装包大小、SHA-256、应用身份、版本和签名证书后，才会打开系统安装界面。</p>
             </li>
             <li class="world-item" data-shape="opensource" tabindex="0" role="tab" aria-selected="false">
               <div class="world-row">
-                <span class="world-zh" data-i18n="feat6Zh">开源纯粹</span>
+                <span class="world-zh" data-i18n="feat6Zh">开源与隐私</span>
                 <span class="world-en">OPEN SOURCE</span>
               </div>
               <div class="world-bar"></div>
-              <p class="world-detail" data-i18n="feat6Desc">GPL-3.0 协议完全开源，R8 压缩后仅 1.6 MB，零广告、零追踪、关闭云备份，所有播放记录与偏好仅存设备本地。</p>
+              <p class="world-detail" data-i18n="feat6Desc">项目以 GPL-3.0 开源，无广告，已关闭 Android 云备份。播放记录、收藏和偏好保存在本机。匿名故障统计默认关闭。</p>
             </li>
           </ul>
         </div>
 
         <div class="world-canvas-label" aria-hidden="true">
           <span class="mono cyan" id="morphCode">NODE // 01</span>
-          <span class="mono" id="morphTitle">LOSSLESS AUDIO</span>
+          <span class="mono" id="morphTitle">AUDIO PLAYBACK</span>
           <span class="mono muted" data-i18n="morphHint">悬停或点击左侧条目切换粒子形态</span>
         </div>
       </div>
@@ -238,7 +238,7 @@
                 <span class="shot-mode mono" id="shotMode">PORTRAIT // 竖屏</span>
                 <span class="shot-count mono" id="shotCounter">01 / 07</span>
               </div>
-              <h3 class="shot-name" id="shotName">无损全屏播放器</h3>
+              <h3 class="shot-name" id="shotName">全屏播放器</h3>
               <p class="shot-desc" id="shotDesc">自动提取专辑主色调生成沉浸渐变背景，支持音质参数弹窗、手势切歌与封面原位歌词切换。</p>
             </div>
           </div>
@@ -256,7 +256,7 @@
         <div class="section-head">
           <div>
             <span class="section-eyebrow mono">04 // ARCHITECTURE &amp; COMPLIANCE</span>
-            <h2 class="section-title" data-i18n="secTitle">可验证的安全性与开源合规</h2>
+            <h2 class="section-title" data-i18n="secTitle">更新、隐私与版权</h2>
           </div>
         </div>
 
@@ -264,14 +264,14 @@
           <article class="tac-card">
             <div class="tac-head">
               <span class="tac-num mono">01</span>
-              <h3 data-i18n="sec1Title">三重 OTA 强校验机制</h3>
+              <h3 data-i18n="sec1Title">应用内更新校验</h3>
             </div>
             <p class="tac-body" data-i18n="sec1Body">
-              客户端禁用明文流量与自动跳转，下载更新前依次验证 manifest schema、精确 Content-Length、文件 SHA-256 摘要，并读取 APK 证书与当前已安装应用签名进行逐字节比对。
+              应用通过 HTTPS 获取更新清单并拒绝重定向。下载时核对实际字节数，完成后校验文件 SHA-256、包名、版本和签名证书。全部通过后才打开系统安装界面。
             </p>
             <div class="fingerprint-box">
               <div class="fp-row">
-                <span class="mono muted">OFFICIAL SIGNER SHA-256</span>
+                <span class="mono muted" data-i18n="signerLabel">正式签名证书 SHA-256</span>
                 <button class="copy-mini" data-copy="a5a54454626e62d77c1f5579bb17237de72dc46b3ab88fa1631f6131cfec2b32" data-i18n="copyBtn">复制</button>
               </div>
               <code class="mono fp-code">A5:A5:44:54:62:6E:62:D7:7C:1F:55:79:BB:17:23:7D:E7:2D:C4:6B:3A:B8:8F:A1:63:1F:61:31:CF:EC:2B:32</code>
@@ -281,10 +281,10 @@
           <article class="tac-card">
             <div class="tac-head">
               <span class="tac-num mono">02</span>
-              <h3 data-i18n="sec2Title">无服务器全球边缘分发</h3>
+              <h3 data-i18n="sec2Title">发布与分发</h3>
             </div>
             <p class="tac-body" data-i18n="sec2Body">
-              由 GitHub Actions 自动完成正式密钥签名、R8 瘦身、证书指纹门禁及 Build Provenance 构建溯源并归档至 GitHub Releases；Cloudflare 全球边缘节点缓存代理并提供 WAF 限速防护，零暴露任何个人服务器。
+              GitHub Actions 构建并签名，发布到 GitHub Releases。Cloudflare Worker 在回源时跟随 GitHub 跳转，向应用直接返回清单和安装包。
             </p>
             <div class="pipeline-tags mono">
               <span>GitHub Actions</span>
@@ -298,10 +298,10 @@
           <article class="tac-card tac-wide">
             <div class="tac-head">
               <span class="tac-num mono">03</span>
-              <h3 data-i18n="sec3Title">本地隐私与版权免责声明</h3>
+              <h3 data-i18n="sec3Title">隐私与版权</h3>
             </div>
             <p class="tac-body" data-i18n="sec3Body">
-              本软件为独立开源第三方客户端（GPL-3.0），与鹰角网络（Hypergryph）、塞壬唱片（Monster Siren Records）及相关版权方无任何关联或授权关系。本站点及仓库不托管、不分发任何音频、歌词与专辑封面，全部媒体资源均由用户设备直接向官方公开接口获取。请遵守所在地法律法规，仅限个人学习、研究与欣赏。播放记录、收藏、离线文件与偏好设置均仅存设备本地（allowBackup=false），零追踪、零上报。
+              本项目独立于鹰角网络和塞壬唱片，未经其授权。音频、歌词和封面由设备直接从官方公开接口获取。请遵守来源网站条款，并在分享文件前确认拥有相应权利。播放记录、收藏和下载保存在本机。匿名故障统计默认关闭，开启后在本机按日汇总播放和下载失败次数。公开版未启用接收服务。使用支持统计的自建服务时，应用确认服务可用后才会发送版本、错误次数和单次报告编号。
             </p>
           </article>
         </div>
@@ -314,27 +314,30 @@
         <div class="dl-card">
           <div class="dl-top">
             <div>
-              <span class="section-eyebrow mono">05 // LIVE RELEASE FEED · /update.json</span>
+              <span class="section-eyebrow mono">05 // RELEASE INFO · /update.json</span>
               <h2 class="dl-title">
                 <span data-i18n="dlHeading">获取塞壬离线播放器</span>
-                <span class="ver-badge mono" id="dlVersionBadge">v2.0.0</span>
+                <span class="ver-badge mono" id="dlVersionBadge" hidden></span>
               </h2>
             </div>
-            <span class="live-pill mono" id="dlStatus">LIVE SYNCED</span>
+            <div class="dl-controls">
+              <span class="live-pill mono" id="dlStatus" role="status">GitHub Releases</span>
+              <button type="button" class="copy-mini" id="retryManifest" hidden disabled>重试</button>
+            </div>
           </div>
 
-          <div class="dl-specs mono">
+          <div class="dl-specs mono" id="dlSpecs" hidden>
             <div class="spec-item">
               <span class="spec-k" data-i18n="specCode">构建号</span>
-              <span class="spec-v" id="dlCode">Build 10</span>
+              <span class="spec-v" id="dlCode"></span>
             </div>
             <div class="spec-item">
               <span class="spec-k" data-i18n="specSize">文件大小</span>
-              <span class="spec-v" id="dlSize">1.63 MB</span>
+              <span class="spec-v" id="dlSize"></span>
             </div>
             <div class="spec-item">
               <span class="spec-k" data-i18n="specSdk">系统要求</span>
-              <span class="spec-v" id="dlSdk">Android 8.0+ (API 26)</span>
+              <span class="spec-v" id="dlSdk"></span>
             </div>
             <div class="spec-item">
               <span class="spec-k" data-i18n="specLicense">开源协议</span>
@@ -344,30 +347,30 @@
 
           <div class="dl-notes-box">
             <span class="mono muted" data-i18n="dlNotesLabel">RELEASE NOTES // 更新说明</span>
-            <p class="dl-notes" id="dlNotes">正在从 /update.json 同步最新发行说明…</p>
+            <p class="dl-notes" id="dlNotes">请前往 GitHub Releases 查看最新版本，并核对下载文件的 SHA-256。</p>
           </div>
 
-          <div class="dl-sha-box">
+          <div class="dl-sha-box" id="dlShaBox" hidden>
             <div class="fp-row">
-              <span class="mono muted">APK SHA-256 CHECKSUM</span>
-              <button class="copy-mini" id="copyApkSha" data-copy="" data-i18n="copyBtn">复制</button>
+              <span class="mono muted" data-i18n="apkShaLabel">安装包文件 SHA-256</span>
+              <button class="copy-mini" id="copyApkSha" disabled data-copy="" data-i18n="copyBtn">复制</button>
             </div>
-            <code class="mono fp-code" id="dlSha">a628afe7d590989549d5a27d8224da9fe31c06f1bff7b845ab3fddec86d47408</code>
+            <code class="mono fp-code" id="dlSha"></code>
           </div>
 
           <div class="dl-actions">
-            <a class="btn btn-primary btn-lg" id="directApkBtn" href="/releases/siren-10.apk" download>
+            <a class="btn btn-primary btn-lg" id="directApkBtn" hidden>
               <span class="btn-icon" aria-hidden="true">↓</span>
-              <span id="directApkLabel" data-i18n="dlPrimaryBtn">直接下载 APK（Cloudflare 边缘加速）</span>
+              <span id="directApkLabel" data-i18n="dlPrimaryBtn">下载 APK</span>
             </a>
-            <a class="btn btn-outline btn-lg" href="https://github.com/Liruinian/SirenPlayer/releases/latest" target="_blank" rel="noopener noreferrer">
-              <span data-i18n="dlGithubBtn">GitHub Releases 镜像</span>
+            <a class="btn btn-outline btn-lg" id="githubReleases" href="https://github.com/Liruinian/SirenPlayer/releases/latest" target="_blank" rel="noopener noreferrer">
+              <span data-i18n="dlGithubBtn">前往 GitHub Releases</span>
               <span aria-hidden="true">↗</span>
             </a>
           </div>
 
           <p class="dl-notice" data-i18n="dlMigrationTip">
-            提示：自 v2.0.0 起全面启用独立正式发布签名。若手机装有早期 v1.5.x 调试签名测试版，请先卸载一次再安装正式版；此后所有新版本均可在应用内无缝 OTA 升级。
+            卸载会清除应用内的离线文件、收藏和播放记录。若旧版使用调试签名（如早期 v1.5.x 测试版），请先记下要保留的内容，再卸载并安装正式版。使用同一正式签名的版本可直接更新。
           </p>
         </div>
 
@@ -380,7 +383,7 @@
             <a href="https://monster-siren.hypergryph.com" target="_blank" rel="noopener noreferrer">Monster Siren Records ↗</a>
           </div>
           <p class="footer-copy" data-i18n="footerCopy">
-            Siren Offline Player · Unofficial Open-Source Client · All music &amp; artwork rights belong to Hypergryph / Monster Siren Records.
+            塞壬离线播放器 · 非官方开源客户端 · 音乐、歌词与封面的版权归各自权利人所有。
           </p>
         </footer>
       </div>
@@ -406,6 +409,6 @@
   <!-- Toast Feedback -->
   <div class="toast mono" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="/app.js"></script>
+  <script src="/app.js?v=r3"></script>
 </body>
 </html>

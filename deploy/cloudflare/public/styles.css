@@ -1027,8 +1027,35 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
   border: 1px solid rgba(34, 211, 238, 0.26);
 }
 
-/* Section 05: Live Download Hub */
+/* Allow release notes and translated text to grow on short screens. */
+.panel-download,
+.panel-security {
+  height: auto;
+}
+
+.dl-card [hidden] {
+  display: none;
+}
+
+.dl-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dl-controls button {
+  min-height: 36px;
+  font-size: 13px;
+}
+
+.dl-controls button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* Section 05: Download Hub */
 .download-layout {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -1108,6 +1135,7 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 }
 
 .dl-notes {
+  overflow-wrap: anywhere;
   margin: 8px 0 0;
   font-size: 13.5px;
   line-height: 1.7;

@@ -80,6 +80,7 @@ public final class MainActivity extends Activity {
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService network = Executors.newFixedThreadPool(2);
+    private DownloadObserver downloadObserver;
     private final Set<String> loadedDetails = new HashSet<>();
     private final Set<String> pendingDetails = new HashSet<>();
     private final List<Object> rows = new ArrayList<>();
@@ -91,10 +92,12 @@ public final class MainActivity extends Activity {
     private UpdateUi updater;
     private boolean resumePrompted;
     private Map<String, Catalog.Album> albums;
-    private Map<String, Library.Download> downloads;
+    private Map<String, Library.Download> downloads = Collections.emptyMap();
+    private List<Catalog.Track> offlineTracks;
+    private boolean rescheduled;
     private Set<String> favorites;
     private final Set<String> selected = new LinkedHashSet<>();
-    private boolean selecting, preparingBatch;
+    private boolean selecting, albumOffline;
     private LinearLayout selectionBar;
     private TextView selectAll, batchDownload, batchFavorite, batchRemove;
 
@@ -141,7 +144,8 @@ public final class MainActivity extends Activity {
     private final List<Lyrics.Line> lyricLines = new ArrayList<>();
     private final List<TextView> lyricViews = new ArrayList<>();
     private String lyricTrackId = "";
-    private boolean lyricsOpen, lyricsLoading;
+    private boolean lyricsOpen, lyricsLoading, lyricLocalOnly;
+    private int lyricMessage, lyricRequest;
     private int activeLyric = -1;
     private long lyricManualScrollUntil;
     private ObjectAnimator lyricScrollAnim;
@@ -162,7 +166,6 @@ public final class MainActivity extends Activity {
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
-            refreshDownloads();
             updatePlayer();
             main.postDelayed(this, expanded && lyricsOpen && playingNow ? 260 : 750);
         }
@@ -189,13 +192,13 @@ public final class MainActivity extends Activity {
         updater = new UpdateUi(this, state);
         Telemetry.ensureScheduled(this);
         artwork = Artwork.get(this);
-        library.checkFiles();
+        downloadObserver = new DownloadObserver(library, this::downloadsChanged);
         albums = library.albums();
-        downloads = library.downloads();
         favorites = library.favoriteIds();
         if (state != null) {
             tab = state.getInt("tab");
             albumId = state.getString("album");
+            albumOffline = state.getBoolean("albumOffline", tab == OFFLINE);
             query = state.getString("query", "");
             expanded = state.getBoolean("expanded");
             lyricsOpen = state.getBoolean("lyricsOpen");
@@ -213,10 +216,6 @@ public final class MainActivity extends Activity {
         }
         applyIntent(getIntent());
         draw();
-        for (Catalog.Track track : library.tracks(null, true)) {
-            Library.Download download = downloads.get(track.id());
-            if (download != null && download.active()) schedule(download, track, false);
-        }
         future = new MediaController.Builder(this,
                 new SessionToken(this, new ComponentName(this, PlaybackService.class))).buildAsync();
         future.addListener(() -> main.post(() -> {
@@ -249,6 +248,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onStart() {
         super.onStart();
+        downloadObserver.start();
         main.post(tick);
         updater.check(false);
     }
@@ -259,12 +259,14 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onStop() {
+        downloadObserver.stop();
         main.removeCallbacks(tick);
         super.onStop();
     }
 
     @Override protected void onDestroy() {
         if (future != null) MediaController.releaseFuture(future);
+        downloadObserver.close();
         network.shutdownNow();
         super.onDestroy();
     }
@@ -299,6 +301,7 @@ public final class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle state) {
         state.putInt("tab", tab);
         state.putString("album", albumId);
+        state.putBoolean("albumOffline", albumOffline);
         state.putString("query", query);
         state.putBoolean("expanded", expanded);
         state.putBoolean("lyricsOpen", lyricsOpen);
@@ -350,9 +353,11 @@ public final class MainActivity extends Activity {
                 main.post(() -> {
                     if (isDestroyed()) return;
                     syncing = false;
+                    loadedDetails.clear();
                     albums = library.albums();
+                    downloadObserver.refresh();
                     rebuildRows(false);
-                    toast(getString(R.string.synced) + names.size() + getString(R.string.albums) + tracks.size() + getString(R.string.songs));
+                    toast(getString(R.string.synced) + quantity(R.plurals.album_count, names.size()) + " · " + quantity(R.plurals.song_count, tracks.size()));
                 });
             } catch (Exception e) {
                 android.util.Log.w("SirenCatalog", "Catalog refresh failed", e);
@@ -367,10 +372,17 @@ public final class MainActivity extends Activity {
         });
     }
 
-    private void openAlbum(Catalog.Album album) {
+    private boolean offlinePage() {
+        return albumId == null ? tab == OFFLINE : albumOffline;
+    }
+
+    private void openAlbum(Catalog.Album album, boolean localOnly) {
+        selecting = false;
+        selected.clear();
         albumId = album.id();
+        albumOffline = localOnly;
         draw(1);
-        loadDetail(album.id(), false);
+        if (!localOnly) loadDetail(album.id(), false);
     }
 
     private void loadDetail(String id, boolean force) {
@@ -380,8 +392,8 @@ public final class MainActivity extends Activity {
         network.execute(() -> {
             boolean success;
             try {
-                library.saveDetail(Catalog.albumDetail(id));
-                success = true;
+                long revision = library.catalogRevision();
+                success = library.saveDetail(Catalog.albumDetail(id), revision);
             } catch (Exception e) {
                 android.util.Log.w("SirenCatalog", "Album refresh failed", e);
                 success = false;
@@ -393,8 +405,9 @@ public final class MainActivity extends Activity {
                 if (saved) {
                     loadedDetails.add(id);
                     albums = library.albums();
+                    downloadObserver.refresh();
                 }
-                if (id.equals(albumId) && !expanded) {
+                if (id.equals(albumId)) {
                     if (saved) draw();
                     else {
                         updateStatus();
@@ -525,7 +538,7 @@ public final class MainActivity extends Activity {
                     if (albumId == null) sync();
                     else loadDetail(albumId, true);
                 }, false), false);
-                refresh.setVisibility(albumId == null && (tab == OFFLINE || tab == FAVORITES) ? View.GONE : View.VISIBLE);
+                refresh.setVisibility(offlinePage() || (albumId == null && tab == FAVORITES) ? View.GONE : View.VISIBLE);
                 header.addView(refresh, square(btnSize, 0));
             }
             IconButton selectButton = circle(icon(selecting ? Icon.DONE : Icon.SELECTED,
@@ -857,11 +870,11 @@ public final class MainActivity extends Activity {
             updateStatus();
         }, false);
         selectionBar.addView(selectAll, weight());
-        batchDownload = button(tab == OFFLINE ? getString(R.string.retry_failed) : getString(R.string.download), this::downloadSelected, true);
+        batchDownload = button(offlinePage() ? getString(R.string.retry_failed) : getString(R.string.download), this::downloadSelected, true);
         selectionBar.addView(batchDownload, spacedWeight());
         batchFavorite = null;
         batchRemove = null;
-        if (tab == OFFLINE) {
+        if (offlinePage()) {
             batchRemove = button(getString(R.string.remove), this::removeSelected, false);
             selectionBar.addView(batchRemove, spacedWeight());
         } else if (!isAlbumList()) {
@@ -881,13 +894,13 @@ public final class MainActivity extends Activity {
         if (selectionBar == null) return;
         selectAll.setText(!rows.isEmpty() && selected.size() == rows.size() ? getString(R.string.deselect_all) : getString(R.string.select_all));
         enable(selectAll, !rows.isEmpty());
-        boolean canDownload = !selected.isEmpty() && !preparingBatch;
-        if (canDownload && tab == OFFLINE) {
+        boolean canDownload = !selected.isEmpty();
+        if (canDownload && offlinePage()) {
             canDownload = selected.stream().map(downloads::get)
                     .anyMatch(item -> item != null && "failed".equals(item.state()));
         }
         enable(batchDownload, canDownload);
-        if (batchRemove != null) enable(batchRemove, !selected.isEmpty());
+        if (batchRemove != null) enable(batchRemove, selected.stream().anyMatch(downloads::containsKey));
         if (batchFavorite != null) {
             boolean allLiked = !selected.isEmpty() && favorites.containsAll(selected);
             batchFavorite.setText(allLiked ? getString(R.string.unfavorite) : getString(R.string.favorite));
@@ -913,39 +926,17 @@ public final class MainActivity extends Activity {
         updatePlayer();
     }
 
+    private void downloadAlbums(List<String> ids) {
+        AlbumBatchWorker.schedule(this, ids);
+        requestDownloadNotifications();
+        toast(getString(R.string.preparing_album_tracks));
+    }
+
     private void downloadSelected() {
         if (isAlbumList()) {
-            List<String> ids = new ArrayList<>(selected);
+            List<String> albumsToDownload = new ArrayList<>(selected);
             setSelecting(false);
-            preparingBatch = true;
-            network.execute(() -> {
-                java.util.LinkedHashMap<String, Catalog.Track> unique = new java.util.LinkedHashMap<>();
-                int missing = 0;
-                for (String id : ids) {
-                    List<Catalog.Track> tracks = library.tracks(id, false);
-                    if (tracks.isEmpty()) {
-                        try {
-                            Catalog.Detail detail = Catalog.albumDetail(id);
-                            library.saveDetail(detail);
-                            tracks = detail.tracks();
-                        } catch (Exception e) {
-                            android.util.Log.w("SirenCatalog", "Batch album unavailable", e);
-                        }
-                    }
-                    if (tracks.isEmpty()) missing++;
-                    for (Catalog.Track track : tracks) unique.putIfAbsent(track.id(), track);
-                }
-                List<Catalog.Track> tracks = new ArrayList<>(unique.values());
-                int skipped = missing;
-                main.post(() -> {
-                    if (isDestroyed()) return;
-                    preparingBatch = false;
-                    if (skipped > 0) toast(skipped + getString(R.string.albums_could_not_be_loaded));
-                    if (!tracks.isEmpty()) enqueue(tracks);
-                    updateStatus();
-                });
-            });
-            toast(getString(R.string.preparing_album_tracks));
+            downloadAlbums(albumsToDownload);
             return;
         }
 
@@ -953,7 +944,7 @@ public final class MainActivity extends Activity {
         for (Object row : rows) {
             if (row instanceof Catalog.Track track && selected.contains(track.id())) {
                 Library.Download item = downloads.get(track.id());
-                if (tab != OFFLINE || (item != null && "failed".equals(item.state()))) tracks.add(track);
+                if (!offlinePage() || (item != null && "failed".equals(item.state()))) tracks.add(track);
             }
         }
         setSelecting(false);
@@ -962,7 +953,9 @@ public final class MainActivity extends Activity {
 
     private void removeSelected() {
         List<String> ids = new ArrayList<>(selected);
-        new AlertDialog.Builder(this).setTitle(getString(R.string.remove_2) + ids.size() + getString(R.string.offline_tracks))
+        ids.retainAll(downloads.keySet());
+        if (ids.isEmpty()) return;
+        new AlertDialog.Builder(this).setTitle(quantity(R.plurals.remove_tracks, ids.size()))
                 .setMessage(getString(R.string.this_deletes_downloaded_files_and_cancels_unfinished))
                 .setNegativeButton(getString(R.string.back), null)
                 .setPositiveButton(getString(R.string.remove_3), (dialog, which) -> {
@@ -975,9 +968,9 @@ public final class MainActivity extends Activity {
                             failed++;
                         }
                     }
-                    refreshDownloads();
                     setSelecting(false);
-                    toast(failed == 0 ? getString(R.string.removed) + ids.size() + getString(R.string.tracks) : failed + getString(R.string.tracks_could_not_be_removed));
+                    toast(failed == 0 ? quantity(R.plurals.removed_tracks, ids.size())
+                            : getString(R.string.partial_remove, ids.size() - failed, failed));
                 }).show();
     }
 
@@ -1097,7 +1090,7 @@ public final class MainActivity extends Activity {
         cover.setElevation(dp(8));
         int artSz = dp(sidePane ? 88 : 116);
         hero.addView(cover, new LinearLayout.LayoutParams(artSz, artSz));
-        artwork.bind(cover, album.cover(), false, image -> {
+        artwork.bind(cover, album.cover(), offlinePage(), image -> {
             if (album.id().equals(albumId)) {
                 int color = extractColor(image, 0.24f);
                 libraryTopColor = color;
@@ -1128,13 +1121,11 @@ public final class MainActivity extends Activity {
         }
         LinearLayout actions = row();
         LinearLayout playBtn = iconTextButton(Icon.PLAY, getString(R.string.play_album), () -> {
-            List<Catalog.Track> tracks = library.tracks(albumId, false);
-            if (pendingDetails.contains(albumId)) toast(getString(R.string.loading_album_track_order));
-            else if (!tracks.isEmpty()) play(tracks, tracks.get(0).id());
+            if (!albumOffline && pendingDetails.contains(albumId)) toast(getString(R.string.loading_album_track_order));
+            else playAllVisible(false);
         }, true);
         LinearLayout dlBtn = iconTextButton(Icon.DOWNLOAD, getString(R.string.download_album), () -> {
-            if (pendingDetails.contains(albumId)) toast(getString(R.string.loading_album_track_order));
-            else enqueue(library.tracks(albumId, false));
+            downloadAlbums(Collections.singletonList(albumId));
         }, false);
         if (sidePane) {
             playBtn.setMinimumHeight(dp(40));
@@ -1160,14 +1151,20 @@ public final class MainActivity extends Activity {
     private void populateRows() {
         rows.clear();
         String term = albumId == null ? query.trim().toLowerCase(Locale.ROOT) : "";
+        if (offlinePage() && offlineTracks == null) {
+            // Preserve selection and scroll state until the first local snapshot arrives.
+            updateStatus();
+            return;
+        }
         if (isAlbumList()) {
             for (Catalog.Album album : library.currentAlbums(albums)) {
                 if (matches(term, album.name(), album.artist())) rows.add(album);
             }
         } else {
-            List<Catalog.Track> tracks = tab == FAVORITES ? library.favorites()
-                    : library.tracks(albumId, tab == OFFLINE);
-            for (Catalog.Track track : tracks) {
+            List<Catalog.Track> tracks = albumId == null && tab == OFFLINE
+                    ? offlineTracks : TrackSelection.page(library, albumId, tab == FAVORITES);
+            if (term.isEmpty()) rows.addAll(tracks);
+            else for (Catalog.Track track : tracks) {
                 Catalog.Album album = albums.get(track.albumId());
                 if (matches(term, track.name(), track.artist(), album == null ? "" : album.name())) rows.add(track);
             }
@@ -1187,32 +1184,55 @@ public final class MainActivity extends Activity {
         if (reset && list != null) list.setSelection(0);
     }
 
+    private String quantity(int resource, int count) {
+        return getResources().getQuantityString(resource, count, count);
+    }
+
     private void updateStatus() {
-        boolean detailPending = pendingDetails.contains(albumId);
+        boolean detailPending = !offlinePage() && pendingDetails.contains(albumId);
         if (refresh != null) {
             boolean busy = syncing || detailPending;
             refresh.show(Icon.REFRESH, getString(busy ? R.string.loading : R.string.refresh), TEXT);
             enable(refresh, !busy);
         }
         if (status == null) return;
+        boolean searching = albumId == null && !query.trim().isEmpty();
+        boolean catalog = albumId == null && tab != OFFLINE && tab != FAVORITES;
         String text;
-        if (selecting) {
-            text = getString(R.string.selected) + selected.size() + (isAlbumList() ? getString(R.string.albums_4) : getString(R.string.songs));
+        boolean waiting = offlinePage() && offlineTracks == null;
+        if (waiting) {
+            text = getString(R.string.loading_offline_library);
+        } else if (selecting) {
+            text = quantity(isAlbumList() ? R.plurals.selected_albums : R.plurals.selected_tracks, selected.size());
             updateSelectionBar();
-        } else if (tab == OFFLINE) {
-            long ready = downloads.values().stream().filter(Library.Download::ready).count();
-            long active = downloads.values().stream().filter(Library.Download::active).count();
-            text = downloads.isEmpty() ? getString(R.string.downloaded_songs_appear_here) : getString(R.string.downloaded) + ready + getString(R.string.tracks)
-                    + (active > 0 ? " · " + active + getString(R.string.queued) : "");
+        } else if (searching && rows.isEmpty()) {
+            text = getString(isAlbumList() ? R.string.no_matching_albums : R.string.no_matching_songs);
+        } else if (albumId != null && albumOffline) {
+            int ready = 0;
+            for (Object row : rows) {
+                Library.Download d = downloads.get(rowId(row));
+                if (d != null && d.ready()) ready++;
+            }
+            text = getString(R.string.album_offline_scope, ready, rows.size());
+        } else if (albumId == null && tab == OFFLINE && !searching) {
+            int ready = 0, active = 0;
+            for (Library.Download d : downloads.values()) {
+                if (d.ready()) ready++;
+                else if (d.active()) active++;
+            }
+            text = downloads.isEmpty() ? getString(R.string.downloaded_songs_appear_here)
+                    : quantity(R.plurals.downloaded_tracks, ready)
+                    + (active > 0 ? " · " + getString(R.string.queue_count, active) : "");
         } else if (detailPending) {
             text = getString(R.string.loading_the_official_track_order);
-        } else if (syncing) {
+        } else if (catalog && syncing) {
             text = getString(R.string.syncing_the_official_catalog);
-        } else if (!syncError.isEmpty() && albumId == null) {
+        } else if (catalog && !syncError.isEmpty()) {
             text = syncError;
         } else {
-            text = rows.isEmpty() ? (tab == FAVORITES && query.isEmpty() ? getString(R.string.tap_the_heart_next_to_a_song) : getString(R.string.no_results))
-                    : rows.size() + (isAlbumList() ? getString(R.string.albums_4) : getString(R.string.songs));
+            text = rows.isEmpty() ? getString(tab == FAVORITES && albumId == null
+                    ? R.string.tap_the_heart_next_to_a_song : R.string.no_results)
+                    : quantity(isAlbumList() ? R.plurals.album_count : R.plurals.song_count, rows.size());
         }
         status.setText(text);
         if (quickActions != null) {
@@ -1220,7 +1240,8 @@ public final class MainActivity extends Activity {
             quickActions.setVisibility(showQuick ? View.VISIBLE : View.GONE);
         }
         if (emptyState != null) {
-            boolean showEmpty = rows.isEmpty() && !syncing && syncError.isEmpty() && albumId == null;
+            boolean showEmpty = !waiting && rows.isEmpty() && !selecting && albumId == null
+                    && (searching || !catalog || (!syncing && syncError.isEmpty()));
             emptyState.setVisibility(showEmpty ? View.VISIBLE : View.GONE);
             if (showEmpty) {
                 Icon iconRes = !query.isEmpty() ? Icon.SEARCH
@@ -1283,23 +1304,9 @@ public final class MainActivity extends Activity {
                     if (current) holder.motion.setPlaying(playingNow);
                 }
                 Catalog.Album album = albums.get(track.albumId());
-                Library.Download download = downloads.get(track.id());
                 holder.name.setText(track.name());
-                String subtitle = albumId == null && album != null ? album.name() : track.artist();
-                if (download != null) {
-                    String state = downloadLabel(download);
-                    subtitle = subtitle.isEmpty() ? state : subtitle + "  ·  " + state;
-                }
-                holder.description.setText(subtitle);
-                boolean failed = download != null && "failed".equals(download.state());
-                boolean ready = download != null && download.ready();
-                boolean active = download != null && download.active();
-                holder.description.setTextColor(failed ? 0xffe8837a : ready ? 0xffcfae8a : MUTED);
-                holder.action.setVisibility(View.VISIBLE);
-                holder.action.show(download == null ? Icon.DOWNLOAD : ready ? Icon.DONE : Icon.MORE,
-                        (download == null ? getString(R.string.download_3) : getString(R.string.manage_2))
-                                + track.name(), failed ? 0xffe8837a : (ready || active) ? ACCENT : MUTED);
-                holder.action.setOnClickListener(v -> downloadAction(track));
+                holder.boundTrack = track;
+                holder.refreshDownload();
                 holder.container.setOnClickListener(v -> {
                     if (selecting) toggleSelected(track);
                     else playVisible(track.id());
@@ -1381,7 +1388,7 @@ public final class MainActivity extends Activity {
             cover.setAlpha(selecting && !checked ? 0.6f : 1f);
             container.setOnClickListener(v -> {
                 if (selecting) toggleSelected(album);
-                else openAlbum(album);
+                else openAlbum(album, false);
             });
             container.setOnLongClickListener(v -> {
                 toggleSelected(album);
@@ -1404,6 +1411,33 @@ public final class MainActivity extends Activity {
         final MarqueeLabel description = movingLabel(12, MUTED, false);
         final IconButton action = ghost(icon(Icon.DOWNLOAD, "", null, false), MUTED, 22);
         final IconButton favorite = ghost(icon(Icon.HEART, "", null, false), MUTED, 22);
+
+        Catalog.Track boundTrack;
+
+        void refreshDownload() {
+            Catalog.Track track = boundTrack;
+            Catalog.Album album = albums.get(track.albumId());
+            boolean inAlbum = albumId != null;
+            Library.Download download = downloads.get(track.id());
+            String subtitle = !inAlbum && album != null ? album.name() : track.artist();
+            if (download == null && inAlbum && albumOffline) {
+                subtitle = getString(R.string.not_downloaded);
+            } else if (download != null) {
+                String state = downloadLabel(download);
+                subtitle = subtitle.isEmpty() ? state : subtitle + "  ·  " + state;
+            }
+            description.setText(subtitle);
+            boolean failed = download != null && "failed".equals(download.state());
+            boolean ready = download != null && download.ready();
+            boolean active = download != null && download.active();
+            description.setTextColor(failed ? 0xffe8837a : ready ? 0xffcfae8a : MUTED);
+            if (selecting) return;
+            action.setVisibility(View.VISIBLE);
+            action.show(download == null ? Icon.DOWNLOAD : ready ? Icon.DONE : Icon.MORE,
+                    (download == null ? getString(R.string.download_3) : getString(R.string.manage_2))
+                            + track.name(), failed ? 0xffe8837a : (ready || active) ? ACCENT : MUTED);
+            action.setOnClickListener(v -> downloadAction(track));
+        }
 
         TrackRow() {
             boolean wide = isWide();
@@ -1443,12 +1477,63 @@ public final class MainActivity extends Activity {
         if (!TextUtils.equals(view.getText(), text)) view.setText(text);
     }
 
-    private void refreshDownloads() {
-        Map<String, Library.Download> updated = library.downloads();
-        if (!updated.equals(downloads)) {
-            downloads = updated;
-            rebuildRows(false);
+    private void downloadsChanged(Map<String, Library.Download> changes, List<Catalog.Track> tracks) {
+        boolean snapshot = tracks != null;
+        boolean initial = offlineTracks == null;
+        boolean statusChanged = snapshot;
+        if (snapshot) {
+            if (!rescheduled) {
+                rescheduled = true;
+                restorePendingDownloads(changes, tracks);
+            }
+            if (tracks.equals(offlineTracks) && changes.equals(downloads)) return;
+            downloads = changes;
+            offlineTracks = tracks;
+        } else {
+            for (var entry : changes.entrySet()) {
+                Library.Download before = downloads.put(entry.getKey(), entry.getValue());
+                if (before == null || !before.state().equals(entry.getValue().state())) statusChanged = true;
+            }
         }
+        if (snapshot && offlinePage()) {
+            rebuildRows(false);
+            if (initial) restoreScroll();
+        } else {
+            if (statusChanged) updateStatus();
+            if (snapshot) {
+                adapter.notifyDataSetChanged();
+            } else if (list != null) {
+                // Byte progress does not affect list order, counts or unrelated covers.
+                for (int i = 0; i < list.getChildCount(); i++) {
+                    if (list.getChildAt(i).getTag() instanceof TrackRow row
+                            && changes.containsKey(row.boundTrack.id())) row.refreshDownload();
+                }
+            }
+        }
+        if (snapshot || changes.containsKey(playingId)) updatePlayer();
+    }
+
+    private void restorePendingDownloads(Map<String, Library.Download> snapshot, List<Catalog.Track> tracks) {
+        // WorkManager normally persists these. Repair interruptions between the DB
+        // transaction and durable scheduling without submitting work on the UI thread.
+        if (snapshot.values().stream().noneMatch(Library.Download::active)) return;
+        android.content.Context context = getApplicationContext();
+        Map<String, Catalog.Album> covers = albums;
+        Map<String, Library.Download> pending = new java.util.HashMap<>(snapshot);
+        network.execute(() -> {
+            for (Catalog.Track track : tracks) {
+                if (Thread.currentThread().isInterrupted()) return;
+                Library.Download item = pending.get(track.id());
+                if (item == null || !item.active()) continue;
+                Catalog.Album album = covers.get(track.albumId());
+                synchronized (library) {
+                    Library.Download current = library.download(item.id());
+                    if (current != null && current.active() && item.token().equals(current.token())) {
+                        DownloadWorker.schedule(context, current, track.name(), album == null ? "" : album.cover(), false);
+                    }
+                }
+            }
+        });
     }
 
     private String downloadLabel(Library.Download item) {
@@ -1489,7 +1574,6 @@ public final class MainActivity extends Activity {
         try {
             library.remove(id);
             DownloadWorker.cancel(this, id);
-            refreshDownloads();
         } catch (Exception e) {
             toast(e.getMessage());
         }
@@ -1508,9 +1592,12 @@ public final class MainActivity extends Activity {
                 count++;
             }
         }
-        refreshDownloads();
-        toast(count > 0 ? getString(R.string.added_to_the_queue) + count + getString(R.string.tracks) : getString(R.string.these_songs_are_already_downloaded_or_queued));
-        if (count > 0 && Build.VERSION.SDK_INT >= 33
+        toast(count > 0 ? quantity(R.plurals.added_tracks, count) : getString(R.string.these_songs_are_already_downloaded_or_queued));
+        if (count > 0) requestDownloadNotifications();
+    }
+
+    private void requestDownloadNotifications() {
+        if (Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
                 && !getPreferences(MODE_PRIVATE).getBoolean("notificationsAsked", false)) {
             getPreferences(MODE_PRIVATE).edit().putBoolean("notificationsAsked", true).apply();
@@ -1524,21 +1611,13 @@ public final class MainActivity extends Activity {
     }
 
     private List<Catalog.Track> playableVisibleTracks() {
-        List<Catalog.Track> tracks = new ArrayList<>();
-        for (Object row : rows) {
-            if (row instanceof Catalog.Track track) {
-                Library.Download download = downloads.get(track.id());
-                if (tab != OFFLINE || (download != null && download.ready() && library.local(track.id()) != null))
-                    tracks.add(track);
-            }
-        }
-        return tracks;
+        return TrackSelection.playable(rows, offlinePage(), id -> library.hasLocal(downloads.get(id)));
     }
 
     private void playAllVisible(boolean shuffled) {
         List<Catalog.Track> tracks = playableVisibleTracks();
         if (tracks.isEmpty()) {
-            toast(getString(tab == OFFLINE ? R.string.available_offline_when_the_download_finishes : R.string.no_results));
+            toast(getString(offlinePage() ? R.string.no_offline_tracks : R.string.no_results));
             return;
         }
         if (controller != null) controller.setShuffleModeEnabled(shuffled);
@@ -1548,13 +1627,13 @@ public final class MainActivity extends Activity {
 
     private void playVisible(String id) {
         List<Catalog.Track> tracks = playableVisibleTracks();
-        if (tab == OFFLINE && tracks.stream().noneMatch(track -> id.equals(track.id()))) {
+        if (offlinePage() && tracks.stream().noneMatch(track -> id.equals(track.id()))) {
             toast(getString(R.string.available_offline_when_the_download_finishes));
             return;
         }
         PlaybackMemory.Entry saved = memory.read();
         if (saved != null && saved.id().equals(id) && saved.position() > 0 && shouldOfferResume()) {
-            askResume(saved, tracks, tab == OFFLINE, false);
+            askResume(saved, tracks, offlinePage(), false);
         } else {
             play(tracks, id);
         }
@@ -1566,7 +1645,7 @@ public final class MainActivity extends Activity {
     }
 
     private void play(List<Catalog.Track> tracks, String id) {
-        startPlayback(tracks, id, C.TIME_UNSET, tab == OFFLINE);
+        startPlayback(tracks, id, C.TIME_UNSET, offlinePage());
     }
 
     private void startPlayback(List<Catalog.Track> tracks, String id, long position, boolean offline) {
@@ -1582,6 +1661,7 @@ public final class MainActivity extends Activity {
             String coverUrl = album == null ? "" : album.cover();
             Bundle extra = new Bundle();
             extra.putString("album", track.albumId());
+            extra.putBoolean("localOnly", offline);
             extra.putString("cover", coverUrl);
             Uri cached = artwork.cachedCoverUri(coverUrl);
             MediaMetadata.Builder meta = new MediaMetadata.Builder()
@@ -1619,7 +1699,11 @@ public final class MainActivity extends Activity {
         }
         PlaybackMemory.Entry saved = memory.read();
         if (saved == null) return;
-        boolean offline = saved.offline() && library.local(saved.id()) != null;
+        boolean offline = saved.offline() || offlinePage();
+        if (offline && library.local(saved.id()) == null) {
+            toast(getString(R.string.the_offline_audio_file_is_missing));
+            return;
+        }
         if (saved.position() > 0) {
             askResume(saved, Collections.singletonList(saved.track()), offline, openPlayer);
         } else {
@@ -1643,6 +1727,12 @@ public final class MainActivity extends Activity {
         if (openPlayer && !expanded) openPlayerAnimated();
     }
 
+    private boolean canPause() {
+        int state = controller.getPlaybackState();
+        return controller.getPlayWhenReady() && controller.getPlayerError() == null
+                && (state == Player.STATE_READY || state == Player.STATE_BUFFERING);
+    }
+
     private void togglePlayback() {
         if (miniToggle != null && !expanded) pulse(miniToggle);
         if (playerToggle != null && expanded) pulse(playerToggle);
@@ -1650,8 +1740,7 @@ public final class MainActivity extends Activity {
             promptLastPlayback(false);
             return;
         }
-        if (controller.isPlaying() || (controller.getPlayWhenReady() && controller.getPlayerError() == null
-                && controller.getPlaybackState() == Player.STATE_BUFFERING)) {
+        if (canPause()) {
             controller.pause();
         } else {
             if (controller.getPlaybackState() == Player.STATE_IDLE) controller.prepare();
@@ -1831,7 +1920,7 @@ public final class MainActivity extends Activity {
             if (track != null && albums.containsKey(track.albumId())) {
                 lyricsOpen = false;
                 expanded = false;
-                openAlbum(albums.get(track.albumId()));
+                openAlbum(albums.get(track.albumId()), offlinePage() || offlinePlayback());
             }
         });
         attachSwipe(headerCenter, null, null, null, this::onBackPressed);
@@ -1863,20 +1952,21 @@ public final class MainActivity extends Activity {
         lyricsPanel.setClipToOutline(true);
         lyricsPanel.setElevation(dp(16));
 
-        lyricsScroll = new ScrollView(this);
+        lyricsScroll = new ScrollView(this) {
+            @Override public boolean dispatchTouchEvent(MotionEvent event) {
+                int action = event.getActionMasked();
+                if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE) {
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                    if (lyricScrollAnim != null) lyricScrollAnim.cancel();
+                    lyricManualScrollUntil = System.currentTimeMillis() + 3000;
+                }
+                return super.dispatchTouchEvent(event);
+            }
+        };
         lyricsScroll.setVerticalScrollBarEnabled(false);
         lyricsScroll.setVerticalFadingEdgeEnabled(true);
         lyricsScroll.setFadingEdgeLength(dp(wide ? 32 : 44));
         lyricsScroll.setOverScrollMode(View.OVER_SCROLL_ALWAYS);
-        lyricsScroll.setOnTouchListener((v, e) -> {
-            v.getParent().requestDisallowInterceptTouchEvent(true);
-            int action = e.getActionMasked();
-            if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE) {
-                if (lyricScrollAnim != null) lyricScrollAnim.cancel();
-                lyricManualScrollUntil = System.currentTimeMillis() + 3000;
-            }
-            return false;
-        });
         lyricsContainer = column();
         lyricsContainer.setPadding(dp(wide ? 14 : 20), 0, dp(wide ? 14 : 20), 0);
         lyricsScroll.addView(lyricsContainer, new FrameLayout.LayoutParams(-1, -2));
@@ -1885,7 +1975,12 @@ public final class MainActivity extends Activity {
         lyricsEmpty = label(getString(R.string.loading_lyrics), wide ? 14 : 15, MUTED, false);
         lyricsEmpty.setGravity(Gravity.CENTER);
         lyricsEmpty.setPadding(dp(20), dp(20), dp(20), dp(20));
-        lyricsEmpty.setOnClickListener(v -> toggleLyrics());
+        lyricsEmpty.setOnClickListener(v -> {
+            if (!lyricsLoading && lyricMessage == R.string.retry_lyrics) {
+                lyricTrackId = "";
+                loadLyricsForCurrent();
+            } else toggleLyrics();
+        });
         lyricsPanel.addView(lyricsEmpty, new FrameLayout.LayoutParams(-1, -1));
         stage.addView(lyricsPanel, new FrameLayout.LayoutParams(-1, -1));
 
@@ -2138,36 +2233,42 @@ public final class MainActivity extends Activity {
     private void loadLyricsForCurrent() {
         Catalog.Track track = currentTrack();
         if (track == null || !expanded) return;
-        if (track.id().equals(lyricTrackId) && !lyricsLoading) {
+        boolean local = offlinePlayback();
+        if (track.id().equals(lyricTrackId) && local == lyricLocalOnly
+                && (lyricsLoading || !lyricLines.isEmpty() || lyricMessage == R.string.no_lyrics_available)) {
             renderLyricsState();
             syncLyricsForPosition(effectivePosition(), false, true);
             return;
         }
-        String targetId = track.id();
-        lyricTrackId = targetId;
+        int request = ++lyricRequest;
+        String id = track.id();
+        lyricTrackId = id;
+        lyricLocalOnly = local;
         lyricsLoading = true;
         lyricLines.clear();
         activeLyric = -1;
         renderLyricsState();
-        boolean local = library.local(targetId) != null;
         network.execute(() -> {
             List<Lyrics.Line> parsed;
-            boolean failed = false;
+            int message = R.string.no_lyrics_available;
             try {
-                parsed = Lyrics.parse(artwork.lyric(targetId, local));
-            } catch (Exception e) {
+                parsed = Lyrics.parse(artwork.lyric(id, local));
+            } catch (LyricCache.OfflineMiss e) {
+                message = R.string.lyrics_not_cached;
                 parsed = Collections.emptyList();
-                failed = true;
+            } catch (Exception e) {
+                message = R.string.retry_lyrics;
+                parsed = Collections.emptyList();
             }
             List<Lyrics.Line> result = parsed;
-            boolean error = failed;
+            int emptyMessage = message;
             main.post(() -> {
-                if (isDestroyed() || !targetId.equals(lyricTrackId)) return;
+                if (isDestroyed() || request != lyricRequest) return;
                 lyricsLoading = false;
+                lyricMessage = emptyMessage;
                 lyricLines.clear();
                 lyricLines.addAll(result);
                 activeLyric = -1;
-                if (lyricsEmpty != null && error) lyricsEmpty.setText(getString(R.string.could_not_load_lyrics));
                 renderLyricsState();
                 syncLyricsForPosition(effectivePosition(), false, true);
             });
@@ -2183,8 +2284,7 @@ public final class MainActivity extends Activity {
         } else if (lyricLines.isEmpty()) {
             lyricsScroll.setVisibility(View.GONE);
             lyricsEmpty.setVisibility(View.VISIBLE);
-            if (TextUtils.equals(lyricsEmpty.getText(), getString(R.string.loading_lyrics)))
-                lyricsEmpty.setText(getString(R.string.no_lyrics_available));
+            lyricsEmpty.setText(lyricMessage == 0 ? R.string.no_lyrics_available : lyricMessage);
         } else {
             lyricsEmpty.setVisibility(View.GONE);
             lyricsScroll.setVisibility(View.VISIBLE);
@@ -2406,8 +2506,16 @@ public final class MainActivity extends Activity {
 
     private void shareTrack(Catalog.Track track) {
         Catalog.Album album = albums.get(track.albumId());
-        new TrackShare(this, network, track, album == null ? "" : album.cover())
+        new TrackShare(this, network, track, album == null ? "" : album.cover(), offlinePlayback())
                 .choose(() -> enqueue(Collections.singletonList(track)));
+    }
+
+    private boolean offlinePlayback() {
+        MediaItem item = controller == null ? null : controller.getCurrentMediaItem();
+        if (item == null) return false;
+        Bundle extras = item.mediaMetadata.extras;
+        return (extras != null && extras.getBoolean("localOnly"))
+                || (item.localConfiguration != null && "siren-local".equals(item.localConfiguration.uri.getScheme()));
     }
 
     private Catalog.Track currentTrack() {
@@ -2473,7 +2581,7 @@ public final class MainActivity extends Activity {
         boolean buffering = controller.getPlaybackState() == Player.STATE_BUFFERING;
         boolean error = controller.getPlayerError() != null;
         boolean playing = controller.isPlaying();
-        boolean pausable = playing || (buffering && controller.getPlayWhenReady());
+        boolean pausable = canPause();
         String toggle = getString(pausable ? R.string.pause : R.string.play);
         Icon transport = pausable ? Icon.PAUSE : Icon.PLAY;
         String artist = error ? getString(R.string.playback_failed_tap_play_to_retry) : buffering ? getString(R.string.buffering) : track.artist();
@@ -2556,14 +2664,13 @@ public final class MainActivity extends Activity {
             }
             setText(playerTotal, duration > 0 ? time(duration) : "--:--");
             if (lyricsOpen) {
-                if (!track.id().equals(lyricTrackId)) loadLyricsForCurrent();
+                if (!track.id().equals(lyricTrackId) || lyricLocalOnly != offlinePlayback()) loadLyricsForCurrent();
                 else if (!seeking) syncLyricsForPosition(position, true, false);
             }
         }
         MediaItem item = controller.getCurrentMediaItem();
         String coverUrl = resolveCoverUrl(track, item);
-        boolean offlineOnly = item != null && item.localConfiguration != null
-                && "siren-local".equals(item.localConfiguration.uri.getScheme());
+        boolean offlineOnly = offlinePlayback();
         if (mini != null && !coverUrl.equals(boundMiniCover)) {
             boolean hadCover = boundMiniCover != null;
             boundMiniCover = coverUrl;
@@ -2628,11 +2735,11 @@ public final class MainActivity extends Activity {
             String cover = album == null ? "" : album.cover();
             if (mini != null && !cover.equals(boundMiniCover)) {
                 boundMiniCover = cover;
-                artwork.bind(miniCover, cover, false);
+                artwork.bind(miniCover, cover, saved.offline() || offlinePage());
             }
             if (expanded && playerCover != null && !cover.equals(boundPlayerCover)) {
                 boundPlayerCover = cover;
-                artwork.bind(playerCover, cover, false, this::tintPlayer);
+                artwork.bind(playerCover, cover, saved.offline() || offlinePage(), this::tintPlayer);
             }
         }
     }
@@ -2725,12 +2832,12 @@ public final class MainActivity extends Activity {
         queueList.setPadding(dp(12), dp(8), dp(12), dp(8));
         queueList.setClipToPadding(false);
         AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle(getString(R.string.playback_queue) + " · " + count + getString(R.string.tracks))
+                .setTitle(getString(R.string.playback_queue) + " · " + quantity(R.plurals.track_count, count))
                 .setView(queueList)
                 .setNegativeButton(getString(R.string.close), null)
                 .create();
         queueList.setAdapter(new BaseAdapter() {
-            @Override public int getCount() { return count; }
+            @Override public int getCount() { return controller.getMediaItemCount(); }
             @Override public Object getItem(int position) { return controller.getMediaItemAt(position); }
             @Override public long getItemId(int position) { return position; }
             @Override public View getView(int position, View reused, ViewGroup parent) {
@@ -2756,7 +2863,7 @@ public final class MainActivity extends Activity {
                     artistView = views[2];
                 }
                 MediaMetadata meta = controller.getMediaItemAt(position).mediaMetadata;
-                boolean active = position == current;
+                boolean active = position == controller.getCurrentMediaItemIndex();
                 rowView.setBackground(new RippleDrawable(ColorStateList.valueOf(RIPPLE),
                         active ? round(PANEL, 12) : null, round(0xffffffff, 12)));
                 idxView.setText(active ? "▶" : String.format(Locale.ROOT, "%02d", position + 1));
@@ -2773,6 +2880,16 @@ public final class MainActivity extends Activity {
                 return rowView;
             }
         });
+        Player.Listener listener = new Player.Listener() {
+            @Override public void onEvents(Player player, Player.Events events) {
+                if (events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_TIMELINE_CHANGED)) {
+                    ((BaseAdapter) queueList.getAdapter()).notifyDataSetChanged();
+                    dialog.setTitle(getString(R.string.playback_queue) + " · " + quantity(R.plurals.track_count, player.getMediaItemCount()));
+                }
+            }
+        };
+        controller.addListener(listener);
+        dialog.setOnDismissListener(d -> controller.removeListener(listener));
         dialog.show();
         if (current > 2) queueList.setSelectionFromTop(current, dp(120));
     }
@@ -2903,7 +3020,10 @@ public final class MainActivity extends Activity {
 
     private void attachSwipe(View target, Runnable onLeft, Runnable onRight, Runnable onUp, Runnable onDown) {
         int threshold = dp(42);
-        GestureDetector detector = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+        class SwipeListener extends GestureDetector.SimpleOnGestureListener {
+            boolean tap;
+            @Override public boolean onDown(MotionEvent event) { tap = false; return true; }
+            @Override public boolean onSingleTapUp(MotionEvent event) { tap = true; return true; }
             @Override public boolean onFling(MotionEvent e1, MotionEvent e2, float vx, float vy) {
                 if (e1 == null || e2 == null) return false;
                 float dx = e2.getX() - e1.getX();
@@ -2917,14 +3037,17 @@ public final class MainActivity extends Activity {
                 }
                 return false;
             }
-        });
+        }
+        SwipeListener gestures = new SwipeListener();
+        GestureDetector detector = new GestureDetector(this, gestures);
         target.setClickable(true);
         target.setOnTouchListener((v, event) -> {
-            if (detector.onTouchEvent(event)) {
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) v.setPressed(true);
+            if (event.getActionMasked() == MotionEvent.ACTION_UP || event.getActionMasked() == MotionEvent.ACTION_CANCEL)
                 v.setPressed(false);
-                return true;
-            }
-            return false;
+            detector.onTouchEvent(event);
+            if (event.getActionMasked() == MotionEvent.ACTION_UP && gestures.tap) v.performClick();
+            return true;
         });
     }
 
@@ -2981,5 +3104,3 @@ public final class MainActivity extends Activity {
         return drawable;
     }
 }
-
-

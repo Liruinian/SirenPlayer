@@ -11,6 +11,7 @@ import android.widget.Toast;
 import androidx.core.content.FileProvider;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executor;
@@ -23,25 +24,27 @@ final class TrackShare {
     private final String coverUrl;
     private final String link;
     private final Library library;
+    private final boolean localOnly;
 
-    TrackShare(Activity activity, Executor executor, Catalog.Track track, String coverUrl) {
+    TrackShare(Activity activity, Executor executor, Catalog.Track track, String coverUrl, boolean localOnly) {
         this.activity = activity;
         this.executor = executor;
         this.track = track;
         this.coverUrl = coverUrl;
+        this.localOnly = localOnly;
         library = Library.get(activity);
         link = Catalog.ORIGIN + "/music/" + Uri.encode(track.id());
     }
 
     void choose(Runnable download) {
-        String[] types = {activity.getString(R.string.track_link), activity.getString(R.string.track_card), activity.getString(R.string.original_audio), activity.getString(R.string.lyric_image)};
+        String[] types = {activity.getString(R.string.track_link), activity.getString(R.string.track_card), activity.getString(R.string.lyric_image), activity.getString(R.string.original_audio)};
         new AlertDialog.Builder(activity).setTitle(activity.getString(R.string.share_2) + track.name()).setItems(types, (dialog, index) -> {
             switch (index) {
                 case 0 -> share(new Intent(Intent.ACTION_SEND).setType("text/plain")
                         .putExtra(Intent.EXTRA_TEXT, track.name() + "\n" + link));
                 case 1 -> cardOptions();
-                case 2 -> audio(download);
-                case 3 -> chooseLyrics();
+                case 2 -> chooseLyrics();
+                case 3 -> audio(download);
             }
         }).setNegativeButton(activity.getString(R.string.cancel), null).show();
     }
@@ -71,6 +74,14 @@ final class TrackShare {
                     .show();
             return;
         }
+        new AlertDialog.Builder(activity).setTitle(track.name())
+                .setMessage(R.string.confirm_audio_share)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.share_3, (dialog, which) -> sendAudio(file))
+                .show();
+    }
+
+    private void sendAudio(File file) {
         String extension = file.getName().substring(file.getName().lastIndexOf('.') + 1);
         String mime = switch (extension) {
             case "wav" -> "audio/wav";
@@ -86,7 +97,14 @@ final class TrackShare {
 
     private void chooseLyrics() {
         load(() -> {
-            String lyrics = Artwork.get(activity).lyric(track.id(), library.local(track.id()) != null);
+            String lyrics;
+            try {
+                lyrics = Artwork.get(activity).lyric(track.id(), localOnly);
+            } catch (LyricCache.OfflineMiss e) {
+                throw new IOException(activity.getString(R.string.lyrics_not_cached), e);
+            } catch (IOException e) {
+                throw new IOException(activity.getString(R.string.could_not_load_lyrics), e);
+            }
             List<String> lines = Lyrics.lines(lyrics);
             activity.runOnUiThread(() -> {
                 if (!alive()) return;
@@ -115,7 +133,7 @@ final class TrackShare {
 
     private void render(boolean showCover, boolean showTitle, boolean qr, String excerpt) {
         load(() -> {
-            var cover = showCover ? Artwork.get(activity).forShare(coverUrl) : null;
+            var cover = showCover ? Artwork.get(activity).forShare(coverUrl, localOnly) : null;
             if (showCover && cover == null) throw new java.io.IOException(activity.getString(R.string.could_not_load_the_cover_try_again));
             File file = ShareImages.render(activity, track, cover, showTitle, qr ? link : null, excerpt);
             BitmapFactory.Options options = new BitmapFactory.Options();
@@ -187,4 +205,3 @@ final class TrackShare {
 
     private interface ShareTask { void run() throws Exception; }
 }
-

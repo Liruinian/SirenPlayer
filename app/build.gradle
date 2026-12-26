@@ -22,10 +22,20 @@ android {
     defaultConfig {
         applicationId 'com.siren.offline'
         minSdk 26
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         targetSdk 34
-        versionCode = (project.findProperty('sirenVersionCode') ?: '10').toInteger()
-        versionName = (project.findProperty('sirenVersionName') ?: '2.0.0').toString()
+        versionCode = (project.findProperty('sirenVersionCode') ?: '11').toInteger()
+        versionName = (project.findProperty('sirenVersionName') ?: '2.0.1').toString()
         buildConfigField 'String', 'UPDATE_ORIGIN', "\"${updateOrigin}\""
+    }
+
+    sourceSets {
+        test.java.srcDir 'src/transferTest/java'
+        if (project.hasProperty('isolatedTests')) {
+            androidTest.java.srcDir 'src/transferTest/java'
+            debug.manifest.srcFile 'src/isolated/AndroidManifest.xml'
+            debug.res.srcDir 'src/isolated/res'
+        }
     }
 
     buildFeatures {
@@ -47,6 +57,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Keep the offline instrumentation fixture separate from a developer's own installation.
+            if (project.hasProperty('isolatedTests')) applicationIdSuffix '.regression'
+        }
+
         release {
             minifyEnabled true
             shrinkResources true
@@ -68,6 +83,10 @@ android {
 }
 
 dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.1.5'
+    androidTestImplementation 'androidx.test:runner:1.5.2'
+
     implementation 'com.google.zxing:core:3.5.3'
     implementation 'androidx.core:core:1.12.0'
     implementation 'androidx.media3:media3-exoplayer:1.4.1'

@@ -202,6 +202,10 @@ public final class SettingsActivity extends Activity {
         }
     }
 
+    private String repeatCount(long count) {
+        return getResources().getQuantityString(R.plurals.repeat_count, (int) Math.min(count, Integer.MAX_VALUE), count);
+    }
+
     private void preferences() {
         row(navCard(getString(R.string.language), AppLanguage.isEnglish(this) ? "English" : "简体中文", () ->
                 new AlertDialog.Builder(this).setTitle(R.string.language)
@@ -313,10 +317,10 @@ public final class SettingsActivity extends Activity {
         for (int i = 0; i < stats.size(); i++) {
             var stat = stats.get(i);
             total += stat.count();
-            rows[i] = stat.label() + "  ·  " + stat.count() + getString(R.string.repeats);
+            rows[i] = stat.label() + "  ·  " + repeatCount(stat.count());
         }
         AlertDialog.Builder dialog = new AlertDialog.Builder(this)
-                .setTitle(getString(R.string.single_track_repeats) + total + getString(R.string.repeats)).setPositiveButton(getString(R.string.close), null);
+                .setTitle(getString(R.string.single_track_repeats) + repeatCount(total)).setPositiveButton(getString(R.string.close), null);
         if (stats.isEmpty()) dialog.setMessage(getString(R.string.no_repeats_recorded));
         else dialog.setItems(rows, null).setNeutralButton(getString(R.string.clear_statistics), (d, which) ->
                 new AlertDialog.Builder(this).setTitle(getString(R.string.clear_repeat_counts)).setNegativeButton(getString(R.string.cancel), null)
@@ -477,4 +481,3 @@ public final class SettingsActivity extends Activity {
 
     private int dp(int value) { return (int) (value * getResources().getDisplayMetrics().density + 0.5f); }
 }
-

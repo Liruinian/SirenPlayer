@@ -76,6 +76,11 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
+      - name: Require a valid release certificate fingerprint
+        env:
+          EXPECTED_SIGNER_SHA256: ${{ secrets.EXPECTED_SIGNER_SHA256 }}
+        run: python3 -B .github/scripts/check_signer.py --config-only
+
       - name: Decode signing keystore
         shell: bash
         env:
@@ -122,13 +127,9 @@ jobs:
           APK_OUT="$OUT_DIR/$APK_NAME"
           cp "$APK_IN" "$APK_OUT"
 
-          CERT_OUT=$("$BUILD_TOOLS/apksigner" verify --print-certs "$APK_OUT")
-          echo "$CERT_OUT"
-          ACTUAL_SIGNER=$(echo "$CERT_OUT" | grep -i "certificate SHA-256 digest:" | head -n1 | awk '{print tolower($NF)}')
-          if [ -n "$EXPECTED_SIGNER_SHA256" ] && [ "$ACTUAL_SIGNER" != "$(echo "$EXPECTED_SIGNER_SHA256" | tr '[:upper:]' '[:lower:]' | tr -d ':')" ]; then
-            echo "::error::APK signing certificate mismatch! Expected $EXPECTED_SIGNER_SHA256, got $ACTUAL_SIGNER"
-            exit 1
-          fi
+          # pipefail also blocks publication if apksigner exits unsuccessfully.
+          "$BUILD_TOOLS/apksigner" verify --print-certs "$APK_OUT" |
+            python3 -B .github/scripts/check_signer.py
 
           MIN_SDK=$("$BUILD_TOOLS/aapt" dump badging "$APK_OUT" | grep -oE "sdkVersion:'[0-9]+'" | grep -oE "[0-9]+" | head -n1)
           APK_SIZE=$(stat -c%s "$APK_OUT")
@@ -161,7 +162,6 @@ jobs:
           echo "out_dir=$OUT_DIR" >> "$GITHUB_OUTPUT"
           echo "apk_name=$APK_NAME" >> "$GITHUB_OUTPUT"
           echo "apk_sha256=$APK_SHA256" >> "$GITHUB_OUTPUT"
-          echo "signer_sha256=$ACTUAL_SIGNER" >> "$GITHUB_OUTPUT"
 
       - name: Attest APK build provenance (public repositories)
         if: ${{ !github.event.repository.private }}

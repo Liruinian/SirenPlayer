@@ -4,13 +4,14 @@
  * Serves:
  *   GET|HEAD /update.json                  -> Latest GitHub Release update.json (HTTP 200, 60s edge cache)
  *   GET|HEAD /releases/siren-<N>.apk       -> Exact GitHub Release APK stream (HTTP 200, zero redirect, immutable cache)
- *   *        /telemetry/v1                 -> 404 (telemetry disabled; zero server-side state)
- *   *        *                             -> 404 / 405
+ *   GET|HEAD /telemetry/v1                 -> 404 (telemetry disabled)
+ *   GET|HEAD /, /index.html, /app.js, /styles.css, /assets/shot-*.jpg -> site
+ *   Other HTTPS routes -> 404; methods other than GET and HEAD -> 405
  */
 
 const APK_PATTERN = /^\/releases\/(siren-[0-9]+\.apk)$/;
 const SITE_IMAGE_PATTERN = /^\/assets\/(shot-(?:portrait|landscape)-[a-z0-9-]+\.jpg)$/;
-const SITE_REV = "r2";
+const SITE_REV = "r3";
 const SITE_FILES = {
   "/": { file: "index.html", type: "text/html; charset=utf-8", ttl: 120 },
   "/index.html": { file: "index.html", type: "text/html; charset=utf-8", ttl: 120 },

@@ -13,7 +13,6 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
@@ -74,7 +73,7 @@ final class Artwork {
 
     void cacheCover(String address) { cover(address, true, true); }
 
-    Bitmap forShare(String address) { return cover(address, true, false); }
+    Bitmap forShare(String address, boolean localOnly) { return cover(address, !localOnly, false); }
 
     synchronized long temporaryBytes() {
         File[] files = coverCache.listFiles((dir, name) -> name.endsWith(".jpg"));
@@ -168,25 +167,19 @@ final class Artwork {
     }
 
     String lyric(String id, boolean localOnly) throws IOException {
-        File file = lyricFile(id);
-        if (!file.isFile() && !localOnly) cacheLyric(id, Catalog.source(id).lyric());
-        return file.isFile() ? new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8) : "";
+        return LyricCache.load(lyricFile(id), localOnly, () -> fetchLyric(Catalog.source(id).lyric()));
     }
 
     void cacheLyric(String id, String url) {
-        File file = lyricFile(id);
-        if (file.isFile()) return;
-        File temp = null;
         try {
-            byte[] bytes = url.isEmpty() ? new byte[0] : Catalog.get(url, 1024 * 1024);
-            temp = File.createTempFile("lyric-", ".tmp", directory);
-            Files.write(temp.toPath(), bytes);
-            temp.renameTo(file);
-        } catch (IOException ignored) {
-            // Lyrics are optional and can be fetched on demand.
-        } finally {
-            if (temp != null) temp.delete();
+            LyricCache.load(lyricFile(id), false, () -> fetchLyric(url));
+        } catch (IOException | RuntimeException ignored) {
+            // A later online request can retry without affecting the audio download.
         }
+    }
+
+    private static byte[] fetchLyric(String url) throws IOException {
+        return url == null || url.trim().isEmpty() ? null : Catalog.get(url, 1024 * 1024);
     }
 
     private File lyricFile(String id) { return new File(directory, digest(id) + ".lrc"); }
@@ -205,4 +198,3 @@ final class Artwork {
         }
     }
 }
-

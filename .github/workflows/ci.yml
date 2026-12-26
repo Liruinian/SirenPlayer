@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, "verify/v2.0.1"]
   pull_request:
 
 concurrency:
@@ -36,8 +36,12 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Check deploy/cloudflare/worker.js
-        run: node --check deploy/cloudflare/worker.js
+      - name: Check Worker, download page and release signer
+        run: |
+          node --input-type=module --check < deploy/cloudflare/worker.js
+          node --check deploy/cloudflare/public/app.js
+          node --test deploy/cloudflare/site.test.mjs
+          python3 -B -m unittest discover -s .github/scripts -p 'test_*.py' -v
 
       - name: Set up JDK 17
         uses: actions/setup-java@v6
@@ -48,14 +52,135 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Build Debug APK & Run Android Lint
+      - name: Build Debug APK, run JVM tests and Android Lint
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug lintDebug --stacktrace
+          ./gradlew assembleDebug testDebugUnitTest lintDebug --stacktrace
 
       - name: Upload Debug APK artifact
+        if: github.ref != 'refs/heads/verify/v2.0.1'
         uses: actions/upload-artifact@v7
         with:
           name: siren-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 7
+
+  offline-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Prepare isolated test APKs
+        run: |
+          chmod +x gradlew
+          ./gradlew -PisolatedTests assembleDebug assembleDebugAndroidTest
+      - name: Run offline tests on a disposable Android 14 emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager "emulator" "system-images;android-34;google_apis;x86_64"
+          echo no | avdmanager create avd --name siren-test -k "system-images;android-34;google_apis;x86_64" -d pixel_4
+          sudo chmod 0660 /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -avd siren-test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          trap 'adb emu kill || true' EXIT
+          timeout 240 adb wait-for-device
+          for i in {1..120}; do
+            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell cmd connectivity airplane-mode enable
+          adb shell svc wifi disable
+          adb shell svc data disable
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          ./gradlew -PisolatedTests connectedDebugAndroidTest --stacktrace
+      - uses: actions/upload-artifact@v7
+        if: always() && github.ref != 'refs/heads/verify/v2.0.1'
+        with:
+          name: android-regression
+          path: app/build/reports/androidTests/connected/
+          if-no-files-found: ignore
+
+  verify-signed-201:
+    name: Verify signed 2.0.1 (no publication)
+    needs: [verify, offline-regression]
+    if: >-
+      github.event_name == 'push' && !github.event.deleted &&
+      github.repository == 'Liruinian/SirenPlayer' &&
+      github.ref == 'refs/heads/verify/v2.0.1' &&
+      needs.verify.result == 'success' && needs.offline-regression.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: Codex
+    permissions:
+      contents: read
+    env:
+      CANDIDATE_NAME: "2.0.1"
+      CANDIDATE_CODE: "11"
+      UPDATE_ORIGIN: ${{ vars.UPDATE_ORIGIN || 'https://siren.orionarm.asia' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Check workflow inputs before accessing the keystore
+        shell: bash
+        env:
+          EXPECTED_SIGNER_SHA256: ${{ secrets.EXPECTED_SIGNER_SHA256 }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$UPDATE_ORIGIN" = 'https://siren.orionarm.asia'
+          python3 -B .github/scripts/check_signer.py --config-only
+      - name: Build release with the existing signing configuration
+        shell: bash
+        env:
+          SIREN_KEYSTORE_BASE64: ${{ secrets.SIREN_KEYSTORE_BASE64 }}
+          SIREN_KEYSTORE_PATH: ${{ runner.temp }}/siren-verify.p12
+          SIREN_KEYSTORE_PASSWORD: ${{ secrets.SIREN_KEYSTORE_PASSWORD }}
+          SIREN_KEY_ALIAS: ${{ secrets.SIREN_KEY_ALIAS }}
+          SIREN_KEY_PASSWORD: ${{ secrets.SIREN_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          trap 'rm -f -- "$SIREN_KEYSTORE_PATH"' EXIT
+          test -n "$SIREN_KEYSTORE_BASE64" && test -n "$SIREN_KEYSTORE_PASSWORD" && test -n "$SIREN_KEY_ALIAS" || exit 1
+          printf '%s' "$SIREN_KEYSTORE_BASE64" | base64 -d > "$SIREN_KEYSTORE_PATH"
+          unset SIREN_KEYSTORE_BASE64
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease \
+            -PsirenVersionName="$CANDIDATE_NAME" -PsirenVersionCode="$CANDIDATE_CODE" \
+            -PsirenUpdateOrigin="$UPDATE_ORIGIN"
+      - name: Verify certificate, APK metadata and OTA manifest
+        shell: bash
+        env:
+          EXPECTED_SIGNER_SHA256: ${{ secrets.EXPECTED_SIGNER_SHA256 }}
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/34.0.0"
+          out="$RUNNER_TEMP/verify-201"
+          mkdir -p "$out"
+          apk="$out/siren-$CANDIDATE_CODE.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$apk"
+          "$tools/apksigner" verify --print-certs "$apk" | python3 -B .github/scripts/check_signer.py
+          "$tools/aapt" dump badging "$apk" > "$out/badging.txt"
+          python3 -B .github/scripts/verify_candidate.py "$apk" "$out/badging.txt"
+          (cd "$out" && sha256sum --check SHA256SUMS.txt)
+          echo "Verified $GITHUB_SHA, SHA-256 $(sha256sum "$apk" | cut -d' ' -f1)"
+      - name: Remove temporary keystore after an interrupted build
+        if: always()
+        run: rm -f -- "$RUNNER_TEMP/siren-verify.p12"

@@ -12,6 +12,10 @@ final class PlaybackMotion extends View {
     private boolean playing;
     private long started;
 
+    public PlaybackMotion(Context context) {
+        this(context, android.graphics.Color.WHITE);
+    }
+
     PlaybackMotion(Context context, int color) {
         super(context);
         paint.setColor(color);
@@ -41,4 +45,3 @@ final class PlaybackMotion extends View {
         if (animate) postInvalidateOnAnimation();
     }
 }
-

@@ -17,40 +17,40 @@
       navSecurity: "安全与声明",
       navDownload: "获取安装",
       navCta: "立即下载",
-      heroKicker: "OPEN SOURCE // ANDROID 8.0+ // GPL-3.0",
+      heroKicker: "OPEN SOURCE // ANDROID // GPL-3.0",
       heroTitle: "塞壬离线播放器",
-      heroDesc: "为塞壬唱片公开曲库打造的轻量、无广告第三方 Android 客户端。支持无损原声播放、离线曲库管理、精准居中同步歌词与全界面横竖屏自适应。",
+      heroDesc: "轻量、无广告的第三方 Android 播放器，不内置音频。首次使用需联网同步塞壬唱片公开曲库。提前下载歌曲，断网后也能听。",
       metricVersion: "最新版本",
       metricSize: "安装包体积",
       metricAudio: "音频引擎",
       heroBtnDownload: "获取正式版 APK",
       heroBtnPreview: "浏览真机界面",
       hudHint: "移动鼠标与粒子阵列交互",
-      feat1Zh: "无损直出",
-      feat1Desc: "基于 AndroidX Media3（ExoPlayer）原生解码，直接播放官方 WAV / FLAC / MP3 原声，实时展示采样率、位深与码率信息。",
+      feat1Zh: "音频播放",
+      feat1Desc: "支持播放 WAV、FLAC 和 MP3，可查看音源提供的采样率等参数。实际音质取决于音源和设备。",
       feat2Zh: "离线曲库",
-      feat2Desc: "WorkManager 后台下载队列，支持整张专辑或多选批量缓存，自动校验完整性并同步缓存封面与歌词，断网畅听无压力。",
+      feat2Desc: "可在后台下载单曲、整张专辑或多首歌曲。应用检查文件头，并在已知大小时核对字节数。封面与歌词能否保存取决于资源和网络。",
       feat3Zh: "同步歌词",
-      feat3Desc: "内置双语 LRC 时间轴解析，在专辑封面区域原位丝滑切换居中同步歌词，支持点击任意词句跳播与进度条实时预览。",
+      feat3Desc: "点按封面切换同步歌词。同一时间的双语歌词会合并显示，点按带时间戳的歌词可以跳转，拖动进度条可以预览。",
       feat4Zh: "横竖双态",
-      feat4Desc: "竖屏 2 列精致封面卡片，横屏自动切换单行整合顶栏、5 列专辑网格、双栏详情与左右分栏播放器，并自动避让挖孔刘海。",
+      feat4Desc: "竖屏每行显示两张专辑。宽屏会根据可用宽度调整列数，并将专辑详情和播放器分栏展示。",
       feat5Zh: "安全更新",
-      feat5Desc: "全链路零重定向 HTTPS 分发，客户端强制核验精确字节数、SHA-256 哈希与 APK 签名证书一致性后才允许唤起安装。",
-      feat6Zh: "开源纯粹",
-      feat6Desc: "GPL-3.0 协议完全开源，R8 压缩后仅 1.6 MB，零广告、零追踪、关闭云备份，所有播放记录与偏好仅存设备本地。",
+      feat5Desc: "应用通过 HTTPS 获取更新，不跟随重定向。核对安装包大小、SHA-256、应用身份、版本和签名证书后，才会打开系统安装界面。",
+      feat6Zh: "开源与隐私",
+      feat6Desc: "项目以 GPL-3.0 开源，无广告，已关闭 Android 云备份。播放记录、收藏和偏好保存在本机。匿名故障统计默认关闭。",
       morphHint: "悬停或点击左侧条目切换粒子形态",
       uiTitle: "真机实拍 · 横竖双态美学",
       filterAll: "全部 (7)",
       filterPortrait: "竖屏 (4)",
       filterLandscape: "横屏 (3)",
       zoomHint: "点击放大查看",
-      secTitle: "可验证的安全性与开源合规",
-      sec1Title: "三重 OTA 强校验机制",
-      sec1Body: "客户端禁用明文流量与自动跳转，下载更新前依次验证 manifest schema、精确 Content-Length、文件 SHA-256 摘要，并读取 APK 证书与当前已安装应用签名进行逐字节比对。",
-      sec2Title: "无服务器全球边缘分发",
-      sec2Body: "由 GitHub Actions 自动完成正式密钥签名、R8 瘦身、证书指纹门禁及 Build Provenance 构建溯源并归档至 GitHub Releases；Cloudflare 全球边缘节点缓存代理并提供 WAF 限速防护，零暴露任何个人服务器。",
-      sec3Title: "本地隐私与版权免责声明",
-      sec3Body: "本软件为独立开源第三方客户端（GPL-3.0），与鹰角网络（Hypergryph）、塞壬唱片（Monster Siren Records）及相关版权方无任何关联或授权关系。本站点及仓库不托管、不分发任何音频、歌词与专辑封面，全部媒体资源均由用户设备直接向官方公开接口获取。请遵守所在地法律法规，仅限个人学习、研究与欣赏。播放记录、收藏、离线文件与偏好设置均仅存设备本地（allowBackup=false），零追踪、零上报。",
+      secTitle: "更新、隐私与版权",
+      sec1Title: "应用内更新校验",
+      sec1Body: "应用通过 HTTPS 获取更新清单并拒绝重定向。下载时核对实际字节数，完成后校验文件 SHA-256、包名、版本和签名证书。全部通过后才打开系统安装界面。",
+      sec2Title: "发布与分发",
+      sec2Body: "GitHub Actions 构建并签名，发布到 GitHub Releases。Cloudflare Worker 在回源时跟随 GitHub 跳转，向应用直接返回清单和安装包。",
+      sec3Title: "隐私与版权",
+      sec3Body: "本项目独立于鹰角网络和塞壬唱片，未经其授权。音频、歌词和封面由设备直接从官方公开接口获取。请遵守来源网站条款，并在分享文件前确认拥有相应权利。播放记录、收藏和下载保存在本机。匿名故障统计默认关闭，开启后在本机按日汇总播放和下载失败次数。公开版未启用接收服务。使用支持统计的自建服务时，应用确认服务可用后才会发送版本、错误次数和单次报告编号。",
       copyBtn: "复制",
       copied: "已复制到剪贴板",
       dlHeading: "获取塞壬离线播放器",
@@ -59,10 +59,21 @@
       specSdk: "系统要求",
       specLicense: "开源协议",
       dlNotesLabel: "RELEASE NOTES // 更新说明",
-      dlPrimaryBtn: "直接下载 APK（Cloudflare 边缘加速）",
-      dlGithubBtn: "GitHub Releases 镜像",
-      dlMigrationTip: "提示：自 v2.0.0 起全面启用独立正式发布签名。若手机装有早期 v1.5.x 调试签名测试版，请先卸载一次再安装正式版；此后所有新版本均可在应用内无缝 OTA 升级。",
-      footerCopy: "Siren Offline Player · 非官方开源客户端 · 全部音乐、歌词与封面版权均归鹰角网络 / 塞壬唱片所有。",
+      dlPrimaryBtn: "下载 APK",
+      dlGithubBtn: "前往 GitHub Releases",
+      dlMigrationTip: "卸载会清除应用内的离线文件、收藏和播放记录。若旧版使用调试签名（如早期 v1.5.x 测试版），请先记下要保留的内容，再卸载并安装正式版。使用同一正式签名的版本可直接更新。",
+      footerCopy: "塞壬离线播放器 · 非官方开源客户端 · 音乐、歌词与封面的版权归各自权利人所有。",
+      signerLabel: "正式签名证书 SHA-256",
+      apkShaLabel: "安装包文件 SHA-256",
+      dlLoading: "正在检查版本",
+      dlLoadingNotes: "正在读取最新版本信息。也可以直接前往 GitHub Releases。",
+      dlFailed: "未能确认版本",
+      dlFailedNotes: "暂时无法确认最新版本。请重试，或前往 GitHub Releases 下载并核对文件的 SHA-256。",
+      dlReady: "已读取版本信息",
+      dlRetry: "重试",
+      dlRefresh: "刷新",
+      dlNoNotes: "此版本未提供更新说明。",
+      copyFailed: "无法访问剪贴板，请手动复制。",
     },
     en: {
       brandTitle: "Siren Offline",
@@ -72,40 +83,40 @@
       navSecurity: "Security",
       navDownload: "Download",
       navCta: "Download",
-      heroKicker: "OPEN SOURCE // ANDROID 8.0+ // GPL-3.0",
+      heroKicker: "OPEN SOURCE // ANDROID // GPL-3.0",
       heroTitle: "Siren Offline Player",
-      heroDesc: "A lightweight, ad-free open-source Android client for the public Monster Siren Records catalog — featuring lossless audio, local offline caching, centered synced lyrics, and full landscape adaptation.",
+      heroDesc: "An unofficial, ad-free Android player with no bundled music. Connect on first use to sync the public Monster Siren Records catalog. Download tracks to listen offline.",
       metricVersion: "Latest Release",
       metricSize: "APK Size",
       metricAudio: "Audio Engine",
       heroBtnDownload: "Download Release APK",
       heroBtnPreview: "Explore Interface",
       hudHint: "Move cursor to interact with dot matrix",
-      feat1Zh: "Lossless",
-      feat1Desc: "Powered by AndroidX Media3 (ExoPlayer) for native WAV / FLAC / MP3 decoding with live sample rate, bit depth, and bitrate inspection.",
-      feat2Zh: "Offline Vault",
-      feat2Desc: "Background WorkManager queue supporting full-album or batch downloads with artwork and lyrics cached locally for seamless offline playback.",
+      feat1Zh: "Audio playback",
+      feat1Desc: "Play WAV, FLAC and MP3 files. View the sample rate and other details when available. Sound quality depends on the source and your device.",
+      feat2Zh: "Offline library",
+      feat2Desc: "Download tracks or albums in the background. The app checks file headers and known sizes. Artwork and lyrics depend on availability and your connection.",
       feat3Zh: "Synced Lyrics",
-      feat3Desc: "Built-in bilingual LRC parser with smooth cover-to-lyrics crossfade, centered auto-scroll, tap-to-seek lines, and real-time SeekBar preview.",
+      feat3Desc: "Tap the cover to see synced lyrics. Lines with matching timestamps appear together. Tap a timed line to jump to it or drag the slider to preview.",
       feat4Zh: "Adaptive UI",
-      feat4Desc: "2-column portrait album grid smoothly transforms into a unified landscape toolbar, 5-column grid, 2-pane album details, and split full player with cutout support.",
+      feat4Desc: "Portrait shows two albums per row. Wide screens adjust the column count to fit and use split views for album details and playback.",
       feat5Zh: "Verified OTA",
-      feat5Desc: "Zero-redirect HTTPS delivery enforcing manifest schema checks, exact Content-Length, SHA-256 verification, and byte-exact signing certificate matching.",
-      feat6Zh: "Open Source",
-      feat6Desc: "Fully open-source under GPL-3.0, R8-shrunk to just 1.6 MB, zero ads, zero telemetry, cloud backup disabled — everything stays on your device.",
+      feat5Desc: "The app uses HTTPS and rejects redirects. It checks file size, SHA-256, package name, version and signing certificate before opening the installer.",
+      feat6Zh: "Open source",
+      feat6Desc: "GPL-3.0, ad-free, with Android cloud backup disabled. History, favorites and preferences stay on your device. Anonymous error counts are off by default.",
       morphHint: "Hover or select items to morph particle matrix",
       uiTitle: "Real Device Captures · Portrait & Landscape",
       filterAll: "All (7)",
       filterPortrait: "Portrait (4)",
       filterLandscape: "Landscape (3)",
       zoomHint: "Click to enlarge",
-      secTitle: "Verifiable Security & Open-Source Compliance",
-      sec1Title: "Triple-Layer OTA Verification",
-      sec1Body: "Cleartext traffic and HTTP redirects are disabled. Before invoking Android's installer, UpdateClient validates schema, exact Content-Length, SHA-256 checksum, and exact signing certificate match against the installed app.",
-      sec2Title: "Serverless Edge Distribution",
-      sec2Body: "GitHub Actions builds signed R8-minified APKs with certificate pinning and build provenance attestations, published to GitHub Releases and cached globally on Cloudflare Edge with WAF rate limiting.",
-      sec3Title: "Local Privacy & Copyright Notice",
-      sec3Body: "Independent open-source third-party client (GPL-3.0) with no affiliation or authorization from Hypergryph or Monster Siren Records. No audio, lyrics, or artwork are hosted or mirrored here; all media streams directly from official public endpoints. Playback history, favorites, and offline files remain exclusively on-device (allowBackup=false).",
+      secTitle: "Updates, privacy and copyright",
+      sec1Title: "In-app update checks",
+      sec1Body: "The app fetches the manifest over HTTPS and rejects redirects. It checks the byte count during download, then verifies the file SHA-256, package name, version and signing certificate before opening the Android installer.",
+      sec2Title: "Release distribution",
+      sec2Body: "GitHub Actions builds and signs the app for GitHub Releases. The Cloudflare Worker follows redirects from GitHub and serves the manifest and APK directly to the app.",
+      sec3Title: "Privacy and copyright",
+      sec3Body: "This independent project has no affiliation with or authorization from Hypergryph or Monster Siren Records. Your device fetches music, lyrics and artwork from official public sources. Follow their terms and check your rights before sharing files. History, favorites and downloads stay on your device. Anonymous error counts are off by default. If enabled, daily playback and download error counts are collected locally. The public service does not accept reports. A compatible self-hosted service must confirm support before the app sends its version, error counts and a per-report ID.",
       copyBtn: "Copy",
       copied: "Copied to clipboard",
       dlHeading: "Get Siren Offline Player",
@@ -114,15 +125,27 @@
       specSdk: "Minimum OS",
       specLicense: "License",
       dlNotesLabel: "RELEASE NOTES",
-      dlPrimaryBtn: "Direct Download APK (Cloudflare Edge)",
-      dlGithubBtn: "GitHub Releases Mirror",
-      dlMigrationTip: "Note: v2.0.0 introduces a dedicated release signing certificate. Users on pre-public v1.5.x debug-signed builds should uninstall once before installing v2.0.0; all future releases update seamlessly in-app.",
-      footerCopy: "Siren Offline Player · Unofficial Open-Source Client · All music & artwork rights belong to Hypergryph / Monster Siren Records.",
+      dlPrimaryBtn: "Download APK",
+      dlGithubBtn: "View GitHub Releases",
+      dlMigrationTip: "Uninstalling deletes offline files, favorites and playback history. If your old build uses a debug signature, such as an early v1.5.x test build, record what you want to keep before uninstalling and installing the release build. Releases with the same signing certificate can update in place.",
+      footerCopy: "Siren Offline Player · Unofficial open-source client · Music, lyrics and artwork belong to their respective rights holders.",
+      signerLabel: "Release signing certificate SHA-256",
+      apkShaLabel: "APK file SHA-256",
+      dlLoading: "Checking release",
+      dlLoadingNotes: "Fetching the latest release. You can also go straight to GitHub Releases.",
+      dlFailed: "Unable to confirm release",
+      dlFailedNotes: "We couldn’t confirm the latest version. Retry or download from GitHub Releases and check the file’s SHA-256.",
+      dlReady: "Release loaded",
+      dlRetry: "Retry",
+      dlRefresh: "Refresh",
+      dlNoNotes: "No release notes were provided.",
+      copyFailed: "Clipboard unavailable. Please copy the text manually.",
     },
   };
 
   let lang = (navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en";
   let liveManifest = null;
+  let loadingManifest = false;
 
   // --------------------------------------------------------------------------
   // 2. Real Device Screenshot Catalog
@@ -131,8 +154,8 @@
     {
       src: "/assets/shot-portrait-player.jpg",
       mode: "portrait",
-      zhTitle: "无损全屏播放器",
-      enTitle: "Lossless Full Player",
+      zhTitle: "全屏播放器",
+      enTitle: "Full-screen player",
       zhDesc: "自动提取专辑封面主色调生成沉浸渐变背景，支持音质参数详情弹窗、左右滑切歌与底部毛玻璃工具胶囊。",
       enDesc: "Cover-derived ambient gradient background, live PCM/FLAC format badge, swipe track controls, and glass action pill.",
     },
@@ -165,7 +188,7 @@
       mode: "landscape",
       zhTitle: "横屏 · 左右分栏播放器",
       enTitle: "Landscape · Split Full Player",
-      zhDesc: "为手机横屏量身打造的双栏舞台：左侧方形封面与同步歌词，右侧完整播控与横向毛玻璃功能条，零裁切零拥挤。",
+      zhDesc: "宽屏时，左侧显示封面或同步歌词，右侧可切歌、拖动进度条和查看音频参数。",
       enDesc: "Non-scrolling 2-pane landscape player pairing a square artwork/lyrics stage on the left with spacious controls on the right.",
     },
     {
@@ -173,8 +196,8 @@
       mode: "landscape",
       zhTitle: "横屏 · 5 列沉浸专辑网格",
       enTitle: "Landscape · 5-Column Grid",
-      zhDesc: "标签栏、搜索框与操作按钮整合为单行紧凑顶栏，铺开 5 列整齐方形封面并开启刘海挖孔沉浸避让，视野宽阔无黑边。",
-      enDesc: "Unified single-row top bar, 5-column square covers, slim mini player, and edge-to-edge display cutout handling.",
+      zhDesc: "顶栏整合标签、搜索和操作按钮。此图每行显示 5 张专辑，实际列数随可用宽度调整。",
+      enDesc: "Tabs, search and controls share a toolbar. This screen fits five albums per row. The column count adjusts to the available width.",
     },
     {
       src: "/assets/shot-landscape-album.jpg",
@@ -856,51 +879,84 @@
   lightbox.addEventListener("click", (e) => { if (e.target === lightbox) closeLightbox(); });
 
   // --------------------------------------------------------------------------
-  // 7. Live /update.json Sync (Always Up-To-Date Download Hub)
+  // 7. Release manifest and download controls
   // --------------------------------------------------------------------------
-  function formatMB(bytes) {
-    return `${(bytes / 1048576).toFixed(2)} MB`;
+  function validManifest(data) {
+    const positive = (value) => Number.isSafeInteger(value) && value > 0;
+    return data?.schema === 1 && data.packageName === "com.siren.offline"
+      && positive(data.versionCode) && positive(data.minSdk)
+      && typeof data.versionName === "string" && /^\d+\.\d+\.\d+$/.test(data.versionName)
+      && positive(data.size) && data.size <= 150 * 1024 * 1024
+      && typeof data.sha256 === "string" && /^[a-f0-9]{64}$/i.test(data.sha256)
+      && location.protocol === "https:"
+      && data.apkUrl === `${location.origin}/releases/siren-${data.versionCode}.apk`
+      && (data.notes == null || typeof data.notes === "string")
+      && (data.notesEn == null || typeof data.notesEn === "string");
   }
 
   function renderReleaseInfo() {
-    if (!liveManifest) return;
-    const ver = `v${liveManifest.versionName}`;
-    const sizeText = formatMB(liveManifest.size);
-    document.getElementById("heroVersion").textContent = ver;
-    document.getElementById("heroSize").textContent = sizeText;
-    document.getElementById("dlVersionBadge").textContent = ver;
-    document.getElementById("dlCode").textContent = `Build ${liveManifest.versionCode}`;
-    document.getElementById("dlSize").textContent = `${sizeText} (${liveManifest.size.toLocaleString()} B)`;
-    document.getElementById("dlSdk").textContent = `Android 8.0+ (API ${liveManifest.minSdk})`;
-    document.getElementById("dlSha").textContent = liveManifest.sha256;
-    document.getElementById("copyApkSha").dataset.copy = liveManifest.sha256;
-    document.getElementById("dlNotes").textContent = lang === "en"
-      ? (liveManifest.notesEn || liveManifest.notes || ver)
-      : (liveManifest.notes || ver);
-
-    const apkHref = `/releases/siren-${liveManifest.versionCode}.apk`;
-    const directBtn = document.getElementById("directApkBtn");
-    directBtn.href = apkHref;
-    directBtn.setAttribute("download", `siren-${liveManifest.versionCode}.apk`);
+    const dict = I18N[lang];
+    const byId = (id) => document.getElementById(id);
+    const data = liveManifest;
+    const version = data ? `v${data.versionName}` : "—";
+    const size = data ? `${(data.size / 1048576).toFixed(2)} MiB` : "—";
+    byId("heroVersion").textContent = version;
+    byId("heroSize").textContent = size;
+    byId("dlVersionBadge").textContent = data ? version : "";
+    byId("dlVersionBadge").hidden = !data;
+    byId("dlSpecs").hidden = !data;
+    byId("dlCode").textContent = data ? String(data.versionCode) : "";
+    byId("dlSize").textContent = data ? `${size} (${data.size.toLocaleString(lang)} B)` : "";
+    byId("dlSdk").textContent = data ? `Android API ${data.minSdk}+` : "";
+    byId("dlShaBox").hidden = !data;
+    byId("dlSha").textContent = data?.sha256 ?? "";
+    byId("copyApkSha").dataset.copy = data?.sha256 ?? "";
+    byId("copyApkSha").disabled = !data;
+    const direct = byId("directApkBtn");
+    direct.hidden = !data;
+    const retry = byId("retryManifest");
+    retry.hidden = false;
+    retry.disabled = loadingManifest;
+    retry.textContent = loadingManifest || data ? dict.dlRefresh : dict.dlRetry;
+    if (!data) {
+      direct.removeAttribute("href");
+      direct.removeAttribute("download");
+      byId("dlStatus").textContent = loadingManifest ? dict.dlLoading : dict.dlFailed;
+      byId("dlNotes").textContent = loadingManifest ? dict.dlLoadingNotes : dict.dlFailedNotes;
+      return;
+    }
+    const filename = `siren-${data.versionCode}.apk`;
+    direct.setAttribute("href", `/releases/${filename}`);
+    direct.setAttribute("download", filename);
+    byId("dlStatus").textContent = dict.dlReady;
+    const notes = lang === "en" ? data.notesEn?.trim() : data.notes?.trim();
+    byId("dlNotes").textContent = notes || data.notes?.trim() || data.notesEn?.trim() || dict.dlNoNotes;
   }
 
   async function loadManifest() {
+    if (loadingManifest) return;
+    loadingManifest = true;
+    liveManifest = null;
+    renderReleaseInfo();
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
     try {
-      const res = await fetch("/update.json", { cache: "no-cache" });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const res = await fetch("/update.json", {
+        cache: "no-store", redirect: "error", signal: controller.signal,
+      });
+      if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      if (data && data.schema === 1 && data.packageName === "com.siren.offline") {
-        liveManifest = data;
-        renderReleaseInfo();
-        document.getElementById("dlStatus").textContent = `LIVE · v${data.versionName}`;
-      }
+      if (validManifest(data)) liveManifest = data;
     } catch {
-      document.getElementById("dlStatus").textContent = "GITHUB MIRROR";
-      document.getElementById("dlNotes").textContent = lang === "zh"
-        ? "塞壬离线播放器正式版，前往 GitHub Releases 查看完整更新日志。"
-        : "Official Siren Offline Player release — see GitHub Releases for full notes.";
+      // Preserve the GitHub Releases fallback for network, timeout and JSON errors.
+    } finally {
+      clearTimeout(timeout);
+      loadingManifest = false;
+      renderReleaseInfo();
     }
   }
+
+  document.getElementById("retryManifest").addEventListener("click", loadManifest);
 
   // --------------------------------------------------------------------------
   // 8. Language Toggle, Resonance Toggle & Copy Toast
@@ -949,14 +1005,14 @@
         await navigator.clipboard.writeText(text);
         showToast(I18N[lang].copied);
       } catch {
-        showToast(text.slice(0, 16) + "…");
+        showToast(I18N[lang].copyFailed);
       }
     });
   });
 
   // Boot
   resizeCanvas();
-  applyLanguage();
   loadManifest();
+  applyLanguage();
   requestAnimationFrame(renderFrame);
 })();

@@ -15,9 +15,12 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArraySet;
 
 final class Library extends SQLiteOpenHelper {
     record LoopStat(String label, long count) {}
+    interface DownloadListener { void onDownloadChanged(String id); }
+    record PendingDownload(Download download, String title, String cover) {}
 
     record Download(String id, String token, String state, long bytes, long total,
                     String format, String error) {
@@ -27,6 +30,14 @@ final class Library extends SQLiteOpenHelper {
 
     private static Library instance;
     private final File audioDirectory;
+    private final Set<DownloadListener> listeners = new CopyOnWriteArraySet<>();
+    private final Object catalogLock = new Object();
+    private long revision;
+    // All membership writes are synchronized. Progress and checkpoint changes
+    // leave the order alone, but a manual retry reuses the token and moves up.
+    private volatile long downloadOrderVersion;
+
+    long downloadOrderVersion() { return downloadOrderVersion; }
 
     static synchronized Library get(Context context) {
         if (instance == null) instance = new Library(context.getApplicationContext());
@@ -34,7 +45,7 @@ final class Library extends SQLiteOpenHelper {
     }
 
     private Library(Context context) {
-        super(context, "siren.db", null, 3);
+        super(context, "siren.db", null, 4);
         audioDirectory = new File(context.getFilesDir(), "audio");
         audioDirectory.mkdirs();
         setWriteAheadLoggingEnabled(true);
@@ -53,6 +64,7 @@ final class Library extends SQLiteOpenHelper {
                 + "format TEXT NOT NULL DEFAULT '', error TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL)");
         createFavorites(db);
         createLoopStats(db);
+        addBatchColumns(db);
     }
 
     private void createFavorites(SQLiteDatabase db) {
@@ -62,6 +74,17 @@ final class Library extends SQLiteOpenHelper {
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
         if (oldVersion < 2) createFavorites(db);
         if (oldVersion < 3) createLoopStats(db);
+        if (oldVersion < 4) {
+            addBatchColumns(db);
+            invalidateChangedDetails(db);
+        }
+    }
+
+    private void addBatchColumns(SQLiteDatabase db) {
+        // A retried expansion must not recreate rows the user has already cancelled.
+        db.execSQL("ALTER TABLE albums ADD COLUMN last_batch TEXT");
+        db.execSQL("ALTER TABLE downloads ADD COLUMN batch TEXT");
+        db.execSQL("CREATE INDEX downloads_batch ON downloads(batch)");
     }
 
     private void createLoopStats(SQLiteDatabase db) {
@@ -124,6 +147,19 @@ final class Library extends SQLiteOpenHelper {
     }
 
     void saveCatalog(List<Catalog.Album> albums, List<Catalog.Track> tracks) {
+        synchronized (catalogLock) {
+            writeCatalog(albums, tracks);
+            revision++;
+        }
+    }
+
+    long catalogRevision() {
+        synchronized (catalogLock) {
+            return revision;
+        }
+    }
+
+    private void writeCatalog(List<Catalog.Album> albums, List<Catalog.Track> tracks) {
         SQLiteDatabase db = getWritableDatabase();
         db.beginTransaction();
         try {
@@ -141,13 +177,39 @@ final class Library extends SQLiteOpenHelper {
                 saveTrack(db, track);
                 db.execSQL("UPDATE tracks SET position=? WHERE id=?", new Object[]{position++, track.id()});
             }
+            invalidateChangedDetails(db);
             db.setTransactionSuccessful();
         } finally {
             db.endTransaction();
         }
     }
 
+    private void invalidateChangedDetails(SQLiteDatabase db) {
+        // Keep a known official order only when it still describes this catalog.
+        // Historical track rows are referenced by downloads, favorites and stats.
+        db.execSQL("UPDATE albums SET detailed=0 WHERE detailed=1 AND ("
+                + "EXISTS (SELECT 1 FROM album_tracks a LEFT JOIN tracks t ON t.id=a.track "
+                + "WHERE a.album=albums.id AND (t.id IS NULL OR t.position<0 OR t.album<>a.album)) "
+                + "OR EXISTS (SELECT 1 FROM tracks t WHERE t.album=albums.id AND t.position>=0 "
+                + "AND NOT EXISTS (SELECT 1 FROM album_tracks a WHERE a.album=albums.id AND a.track=t.id)))");
+        db.execSQL("DELETE FROM album_tracks WHERE album IN (SELECT id FROM albums WHERE detailed=0)");
+    }
+
+    boolean saveDetail(Catalog.Detail detail, long expectedRevision) {
+        synchronized (catalogLock) {
+            if (expectedRevision != revision) return false;
+            writeDetail(detail);
+            return true;
+        }
+    }
+
     void saveDetail(Catalog.Detail detail) {
+        synchronized (catalogLock) {
+            writeDetail(detail);
+        }
+    }
+
+    private void writeDetail(Catalog.Detail detail) {
         SQLiteDatabase db = getWritableDatabase();
         Catalog.Album album = detail.album();
         db.beginTransaction();
@@ -222,6 +284,25 @@ final class Library extends SQLiteOpenHelper {
         return result;
     }
 
+    record OfflineSnapshot(Map<String, Download> items, List<Catalog.Track> tracks) {}
+
+    OfflineSnapshot offlineSnapshot() {
+        Map<String, Download> items = new LinkedHashMap<>();
+        List<Catalog.Track> tracks = new ArrayList<>();
+        try (Cursor rows = getReadableDatabase().rawQuery(
+                "SELECT d.id,d.token,d.state,d.bytes,d.total,d.format,d.error,t.id,t.album,t.name,t.artist "
+                        + "FROM downloads d LEFT JOIN tracks t ON t.id=d.id ORDER BY d.created DESC,d.id", null)) {
+            while (rows.moveToNext()) {
+                String id = rows.getString(0);
+                items.put(id, new Download(id, rows.getString(1), rows.getString(2), rows.getLong(3),
+                        rows.getLong(4), rows.getString(5), rows.getString(6)));
+                if (!rows.isNull(7))
+                    tracks.add(new Catalog.Track(id, rows.getString(8), rows.getString(9), rows.getString(10)));
+            }
+        }
+        return new OfflineSnapshot(items, tracks);
+    }
+
     Map<String, Download> downloads() {
         Map<String, Download> result = new LinkedHashMap<>();
         try (Cursor rows = getReadableDatabase().rawQuery(
@@ -235,7 +316,15 @@ final class Library extends SQLiteOpenHelper {
         return result;
     }
 
-    private Download download(String id) {
+    void addDownloadListener(DownloadListener listener) { listeners.add(listener); }
+
+    void removeDownloadListener(DownloadListener listener) { listeners.remove(listener); }
+
+    private void changed(String id) {
+        for (DownloadListener listener : listeners) listener.onDownloadChanged(id);
+    }
+
+    Download download(String id) {
         try (Cursor row = getReadableDatabase().rawQuery(
                 "SELECT token,state,bytes,total,format,error FROM downloads WHERE id=?", new String[]{id})) {
             if (!row.moveToFirst()) return null;
@@ -245,16 +334,67 @@ final class Library extends SQLiteOpenHelper {
     }
 
     synchronized Download enqueue(String id) {
+        Download item = enqueue(id, null);
+        if (item != null) {
+            downloadOrderVersion++;
+            changed(id);
+        }
+        return item;
+    }
+
+    private Download enqueue(String id, String batch) {
         Download previous = download(id);
-        if (previous != null && (previous.active() || local(id) != null)) return null;
+        if (previous != null && (previous.active() || hasLocal(previous))) return null;
         String token = previous == null || previous.ready() ? UUID.randomUUID().toString() : previous.token();
         ContentValues values = new ContentValues();
         values.put("id", id);
         values.put("token", token);
         values.put("state", "queued");
+        values.put("batch", batch);
         values.put("created", System.currentTimeMillis());
         getWritableDatabase().insertWithOnConflict("downloads", null, values, SQLiteDatabase.CONFLICT_REPLACE);
-        return download(id);
+        return new Download(id, token, "queued", 0, 0, "", "");
+    }
+
+    // null means there is no local track list. An empty list is a successful no-op.
+    synchronized List<PendingDownload> enqueueAlbum(String album, String batch) {
+        SQLiteDatabase db = getWritableDatabase();
+        List<String> inserted = new ArrayList<>();
+        List<PendingDownload> pending = new ArrayList<>();
+        db.beginTransaction();
+        try {
+            boolean replay;
+            try (Cursor row = db.rawQuery("SELECT last_batch FROM albums WHERE id=?", new String[]{album})) {
+                if (!row.moveToFirst()) return null;
+                replay = batch.equals(row.getString(0));
+            }
+            if (!replay) {
+                List<Catalog.Track> tracks = tracks(album, false);
+                if (tracks.isEmpty()) return null;
+                for (Catalog.Track track : tracks) {
+                    if (enqueue(track.id(), batch) != null) inserted.add(track.id());
+                }
+                db.execSQL("UPDATE albums SET last_batch=? WHERE id=?", new Object[]{batch, album});
+            }
+            // After process death, resume scheduling only the surviving rows of this
+            // exact request. Never re-add cancelled downloads or restart a manual retry.
+            try (Cursor rows = db.rawQuery("SELECT d.id,d.token,d.state,d.bytes,d.total,d.format,d.error,"
+                    + "t.name,COALESCE(a.cover,'') FROM downloads d JOIN tracks t ON t.id=d.id "
+                    + "LEFT JOIN albums a ON a.id=t.album WHERE d.batch=? AND d.state IN ('queued','running') "
+                    + "ORDER BY d.rowid", new String[]{batch})) {
+                while (rows.moveToNext()) {
+                    Download item = new Download(rows.getString(0), rows.getString(1), rows.getString(2),
+                            rows.getLong(3), rows.getLong(4), rows.getString(5), rows.getString(6));
+                    pending.add(new PendingDownload(item, rows.getString(7), rows.getString(8)));
+                }
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+        if (!inserted.isEmpty()) downloadOrderVersion++;
+        for (String id : inserted) changed(id);
+        return pending;
     }
 
     synchronized boolean update(String id, String token, String state, long bytes, long total, String error) {
@@ -263,8 +403,10 @@ final class Library extends SQLiteOpenHelper {
         values.put("bytes", bytes);
         values.put("total", total);
         values.put("error", error);
-        return getWritableDatabase().update("downloads", values,
+        boolean updated = getWritableDatabase().update("downloads", values,
                 "id=? AND token=? AND state IN ('queued','running')", new String[]{id, token}) == 1;
+        if (updated) changed(id);
+        return updated;
     }
 
     synchronized void finish(String id, String token, String format, File part) throws IOException {
@@ -281,6 +423,7 @@ final class Library extends SQLiteOpenHelper {
         values.put("error", "");
         getWritableDatabase().update("downloads", values, "id=? AND token=?", new String[]{id, token});
         validator(token).delete();
+        changed(id);
     }
 
     synchronized void remove(String id) throws IOException {
@@ -291,30 +434,42 @@ final class Library extends SQLiteOpenHelper {
             if (file.exists() && !file.delete()) throw new IOException("无法删除离线文件");
         }
         getWritableDatabase().delete("downloads", "id=?", new String[]{id});
+        downloadOrderVersion++;
         part(current.token()).delete();
         validator(current.token()).delete();
+        changed(id);
     }
 
-    synchronized void checkFiles() {
+    void checkFiles() { checkFiles(downloads().values()); }
+
+    void checkFiles(Iterable<Download> items) {
         ContentValues missing = new ContentValues();
         missing.put("state", "failed");
         missing.put("format", "");
         missing.put("bytes", 0);
         missing.put("total", 0);
         missing.put("error", "离线文件已丢失");
-        for (Download item : downloads().values()) {
-            if (item.ready() && local(item.id()) == null) {
+        for (Download item : items) {
+            if (!item.ready() || hasLocal(item)) continue;
+            // Do not hold SQLiteOpenHelper's monitor during the whole file scan.
+            synchronized (this) {
+                if (!item.equals(download(item.id())) || hasLocal(item)) continue;
                 audioFile(item.id(), item.format()).delete();
                 getWritableDatabase().update("downloads", missing, "id=?", new String[]{item.id()});
+                changed(item.id());
             }
         }
     }
 
     synchronized File local(String id) {
         Download item = download(id);
-        if (item == null || !item.ready()) return null;
-        File file = audioFile(id, item.format());
-        return file.isFile() && file.length() > 0 && file.length() == item.bytes() ? file : null;
+        return hasLocal(item) ? audioFile(id, item.format()) : null;
+    }
+
+    boolean hasLocal(Download item) {
+        if (item == null || !item.ready() || item.bytes() <= 0) return false;
+        File file = audioFile(item.id(), item.format());
+        return file.isFile() && file.length() == item.bytes();
     }
 
     boolean hasReadyFiles() {
@@ -331,4 +486,3 @@ final class Library extends SQLiteOpenHelper {
         return new File(audioDirectory, android.net.Uri.encode(id) + "." + AudioFormat.extension(format));
     }
 }
-

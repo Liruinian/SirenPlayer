@@ -1,6 +1,5 @@
 <resources>
     <string name="app_name">塞壬离线播放器</string>
-    <string name="playback_time" translatable="false">%1$s  /  %2$s</string>
     <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:windowBackground">#11131A</item>
