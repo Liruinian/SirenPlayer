@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
 
@@ -66,7 +66,7 @@ jobs:
           retention-days: 7
 
   offline-regression:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     permissions:
       contents: read
@@ -85,12 +85,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sdkmanager "emulator" "system-images;android-34;google_apis;x86_64"
-          echo no | avdmanager create avd --name siren-test -k "system-images;android-34;google_apis;x86_64" -d pixel_4
+          sdk_root="$ANDROID_HOME"
+          tools="$sdk_root/cmdline-tools/latest/bin"
+          if [[ ! -x "$tools/sdkmanager" ]]; then
+            tools="$(find -L "$sdk_root/cmdline-tools" -type f -name sdkmanager -printf '%h\n' | sort -V | tail -n 1)"
+          fi
+          test -x "$tools/sdkmanager" && test -x "$tools/avdmanager" || exit 1
+          export PATH="$sdk_root/platform-tools:$PATH"
+          "$tools/sdkmanager" --sdk_root="$sdk_root" "emulator" "platform-tools" "system-images;android-34;google_apis;x86_64"
+          echo no | "$tools/avdmanager" create avd --name siren-test -k "system-images;android-34;google_apis;x86_64" -d pixel_4
           sudo chmod 0660 /dev/kvm
           sudo chgrp "$(id -gn)" /dev/kvm
-          "$ANDROID_HOME/emulator/emulator" -avd siren-test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          trap 'adb emu kill || true' EXIT
+          "$ANDROID_HOME/emulator/emulator" -avd siren-test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          trap 'if [[ $? -ne 0 ]]; then tail -n 50 "$RUNNER_TEMP/emulator.log"; fi; adb emu kill || true' EXIT
           timeout 240 adb wait-for-device
           for i in {1..120}; do
             if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
@@ -103,6 +110,8 @@ jobs:
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
           ./gradlew -PisolatedTests connectedDebugAndroidTest --stacktrace
       - uses: actions/upload-artifact@v7
         if: always() && github.ref != 'refs/heads/verify/v2.0.1'
@@ -119,7 +128,7 @@ jobs:
       github.repository == 'Liruinian/SirenPlayer' &&
       github.ref == 'refs/heads/verify/v2.0.1' &&
       needs.verify.result == 'success' && needs.offline-regression.result == 'success'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     environment: Codex
     permissions:
